@@ -25,6 +25,13 @@ export type Template = {
 const sans = "'Segoe UI', Helvetica, Arial, sans-serif";
 const book = "'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif";
 const garamond = "Garamond, 'Palatino Linotype', 'Book Antiqua', Georgia, serif";
+/**
+ * Paints a full-height column (a sidebar, or the right column when `right`) as the document background,
+ * tiled one sheet tall. A background on the grid or the column itself stops short on later printed
+ * pages, because Chromium does not stretch grid items across page breaks.
+ */
+const sideBg = (mm: number, color: string, right = false) =>
+  `html { background: linear-gradient(to ${right ? "left" : "right"}, ${color} 0 calc(${mm}mm * var(--zoom)), var(--background) calc(${mm}mm * var(--zoom))) 0 0 / 100% var(--sheet-h) repeat-y; }\nbody { background: transparent; }`;
 const hair = "color-mix(in srgb, var(--text) 18%, transparent)";
 
 export const templates: Template[] = [
@@ -48,7 +55,8 @@ export const templates: Template[] = [
     defaults: { accent: "#0f766e", text: "#1f2937", background: "#ffffff", font: sans },
     css: `
 .page { display: grid; grid-template-columns: 68mm 1fr; padding: 0; }
-.side { background: color-mix(in srgb, var(--accent) 10%, var(--background)); padding: 16mm 8mm; }
+${sideBg(68, "color-mix(in srgb, var(--accent) 10%, var(--background))")}
+.side { padding: 16mm 8mm; }
 .main { padding: 16mm 12mm; }`,
   },
 
@@ -117,7 +125,8 @@ h2 { color: var(--text); font-size: 10pt; letter-spacing: .2em; padding-bottom: 
 .banner .contact { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 11px; font-size: 9.5pt; }
 .cols { display: grid; grid-template-columns: 1fr 62mm; flex: 1; }
 .main { padding: 10mm 10mm 14mm 16mm; }
-.side { padding: 10mm 14mm 14mm 8mm; background: color-mix(in srgb, var(--accent) 6%, var(--background)); }
+${sideBg(62, "color-mix(in srgb, var(--accent) 6%, var(--background))", true)}
+.side { padding: 10mm 14mm 14mm 8mm; }
 h2 { padding-bottom: 4px; border-bottom: 2px solid var(--accent); margin-bottom: 8px; }
 .banner .contact a { color: inherit; }
 `,
@@ -133,7 +142,8 @@ h2 { padding-bottom: 4px; border-bottom: 2px solid var(--accent); margin-bottom:
     defaults: { accent: "#1f2a44", text: "#1f2937", background: "#ffffff", font: sans },
     css: `
 .page { display: grid; grid-template-columns: 72mm 1fr; padding: 0; }
-.side { background: var(--accent); color: var(--on-accent); padding: 16mm 8mm; }
+${sideBg(72, "var(--accent)")}
+.side { color: var(--on-accent); padding: 16mm 8mm; }
 .side .profile { border: 0; padding: 0; margin-bottom: 10mm; }
 .side h1 { font-size: 25pt; line-height: 1.08; letter-spacing: -.01em; }
 .side .headline { margin-top: 7px; font-size: 11.5pt; }
@@ -224,8 +234,8 @@ h2 { font-size: 8.5pt; margin-bottom: 4px; }
       font: "'Open Sans', 'Segoe UI', Arial, sans-serif",
     },
     css: `
-.page { display: grid; grid-template-columns: 72mm 1fr; align-content: start; padding: 0;
-  background: linear-gradient(to right, var(--secondary) 0 72mm, var(--background) 72mm); }
+${sideBg(72, "var(--secondary)")}
+.page { display: grid; grid-template-columns: 72mm 1fr; align-content: start; padding: 0; }
 .page::before { content: ""; grid-column: 1; grid-row: 1 / span 2; }
 .side, .side .profile { display: contents; }
 .photo { grid-column: 1; grid-row: 1 / span 2; width: 40mm; height: 40mm; margin: 12mm auto 6mm; border: 3px solid var(--accent); }
@@ -450,7 +460,8 @@ h2 { margin-bottom: 8px; padding: 2px 3mm; background: var(--accent); color: var
     },
     css: `
 .page { display: grid; grid-template-columns: 70mm 1fr; padding: 0; }
-.side { padding: 14mm 8mm; background: var(--accent); color: var(--on-accent); }
+${sideBg(70, "var(--accent)")}
+.side { padding: 14mm 8mm; color: var(--on-accent); }
 .side .profile { border: 0; margin-bottom: 8mm; padding: 0; }
 .side .photo { width: 34mm; height: 34mm; margin-bottom: 12px; }
 .side h1 { font-size: 22pt; font-weight: 500; letter-spacing: -.01em; }
@@ -484,8 +495,8 @@ h2 { margin-bottom: 8px; padding: 2px 3mm; background: var(--accent); color: var
       font: "Roboto, 'Segoe UI', Arial, sans-serif",
     },
     css: `
-.page { display: grid; grid-template-columns: 72mm 1fr; align-content: start; padding: 0; border-top: 4mm solid var(--accent);
-  background: linear-gradient(to right, var(--accent) 0 72mm, var(--background) 72mm); }
+.page { display: grid; grid-template-columns: 72mm 1fr; align-content: start; padding: 0; border-top: 4mm solid var(--accent); }
+${sideBg(72, "var(--accent)")}
 .page::before { content: ""; grid-column: 1; grid-row: 1 / span 3; }
 .side, .side .profile { display: contents; }
 .photo { grid-column: 1; grid-row: 1 / span 3; width: 100%; height: 64mm; margin: 0; border-radius: 0; }
@@ -519,8 +530,8 @@ h1 { grid-column: 2; grid-row: 1; align-self: end; margin: 10mm 12mm 0 10mm; fon
       font: "'Open Sans', 'Segoe UI', Arial, sans-serif",
     },
     css: `
-.page { display: grid; grid-template-columns: 72mm 1fr; align-content: start; padding: 0;
-  background: linear-gradient(to right, var(--accent) 0 72mm, var(--background) 72mm); }
+.page { display: grid; grid-template-columns: 72mm 1fr; align-content: start; padding: 0; }
+${sideBg(72, "var(--accent)")}
 .page::before { content: ""; grid-column: 1; grid-row: 3; }
 .side, .side .profile { display: contents; }
 h1 { grid-column: 1 / -1; grid-row: 1; margin: 0; padding: 16mm 12mm 0 8mm; font-size: 28pt; font-weight: 300; letter-spacing: -.01em;
@@ -763,8 +774,8 @@ h2::before { content: ""; position: absolute; z-index: -1; left: -7px; top: -4px
       headerFont: "'Open Sans', 'Segoe UI', Arial, sans-serif",
     },
     css: `
-.page { display: grid; grid-template-columns: 62mm 1fr; align-content: start; padding: 0;
-  background: linear-gradient(to right, var(--accent) 0 62mm, var(--background) 62mm); }
+.page { display: grid; grid-template-columns: 62mm 1fr; align-content: start; padding: 0; }
+${sideBg(62, "var(--accent)")}
 .page::before { content: ""; grid-column: 1; grid-row: 1 / span 3; }
 .side, .side .profile { display: contents; }
 .photo { grid-column: 1; grid-row: 1; width: 32mm; height: 32mm; margin: 12mm auto 0; border: 3px solid var(--on-accent); }

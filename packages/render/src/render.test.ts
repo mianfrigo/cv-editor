@@ -95,7 +95,7 @@ test("page size sets the @page box and the layout width; A4 is the default", () 
   doc.style.pageSize = "a5";
   const html = renderCv(doc);
   expect(html).toContain("@page{size:148mm 210mm;margin:0}");
-  expect(html).toContain("--zoom:0.8;--page-w:185mm;--page-h:262.5mm");
+  expect(html).toContain("--zoom:0.8;--sheet-h:210mm;--page-w:185mm;--page-h:262.5mm");
   expect(resolveStyle(doc).pageSize).toBe("a5");
 });
 
