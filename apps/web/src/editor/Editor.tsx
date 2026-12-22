@@ -1,12 +1,33 @@
 import { getTemplate, renderCv, templates } from "@cv/render";
-import { type CvDoc, type DatedItem, diffPatch, type Section } from "@cv/schema";
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { type CvDoc, diffPatch, type Section } from "@cv/schema";
+import ArrowBack from "@mui/icons-material/ArrowBack";
+import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
+import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
+import HistoryIcon from "@mui/icons-material/History";
+import Redo from "@mui/icons-material/Redo";
+import Undo from "@mui/icons-material/Undo";
+import {
+  Alert,
+  AppBar,
+  Box,
+  Button,
+  Menu,
+  MenuItem,
+  TextField,
+  Toolbar,
+  Tooltip,
+  Typography,
+} from "@mui/material";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router";
 import { api, type Cv } from "../api.ts";
-import { AiButton } from "./AiButton.tsx";
-import { RichText } from "./RichText.tsx";
-import { cvToText, htmlToText, textToHtml } from "./text.ts";
+import { tokens } from "../theme.ts";
+import { dotted, Loading, PageFrame, ToolButton, UserMenu, Window } from "../ui.tsx";
+import { Inspector } from "./Inspector.tsx";
+import { SectionRail } from "./SectionRail.tsx";
+import { cvToText } from "./text.ts";
+import type { EditSection, Of, State } from "./types.ts";
 
 export function Editor() {
   const { id = "" } = useParams();
@@ -15,20 +36,67 @@ export function Editor() {
     queryFn: () => api.get(id),
     staleTime: Number.POSITIVE_INFINITY,
   });
-  if (cv.isPending) return <p className="center">Loading…</p>;
-  if (cv.error) return <p className="center error">{cv.error.message}</p>;
+  if (cv.isPending) return <Loading />;
+  if (cv.error)
+    return (
+      <Box sx={{ p: 4, maxWidth: 480, mx: "auto" }}>
+        <Alert severity="error">{cv.error.message}</Alert>
+      </Box>
+    );
   return <LoadedEditor key={id} cv={cv.data} />;
 }
 
-type State = { title: string; doc: CvDoc };
-type Of<T extends Section["type"]> = Extract<Section, { type: T }>;
-const newId = () => crypto.randomUUID().slice(0, 8);
+const HISTORY_LIMIT = 100;
+const COALESCE_MS = 800;
 
 function LoadedEditor({ cv }: { cv: Cv }) {
-  const [state, setState] = useState<State>({ title: cv.title, doc: cv.doc });
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [state, setStateRaw] = useState<State>({ title: cv.title, doc: cv.doc });
+  const current = useRef(state);
   const saved = useRef(state);
   const [status, setStatus] = useState<"saved" | "saving" | "error">("saved");
-  const [showVersions, setShowVersions] = useState(false);
+  const [selected, setSelected] = useState<string>();
+  const [templateMenu, setTemplateMenu] = useState<HTMLElement | null>(null);
+  const versionsRef = useRef<HTMLDivElement>(null);
+
+  // Undo/redo. Edits made within a short burst of typing count as one step.
+  const past = useRef<State[]>([]);
+  const future = useRef<State[]>([]);
+  const lastEdit = useRef(0);
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
+
+  const commit = (next: State) => {
+    current.current = next;
+    setStateRaw(next);
+  };
+  const update = (fn: (s: State) => State) => {
+    const now = Date.now();
+    if (now - lastEdit.current > COALESCE_MS) {
+      past.current.push(current.current);
+      if (past.current.length > HISTORY_LIMIT) past.current.shift();
+    }
+    lastEdit.current = now;
+    future.current = [];
+    commit(fn(current.current));
+    rerender();
+  };
+  const undo = () => {
+    const prev = past.current.pop();
+    if (!prev) return;
+    future.current.push(current.current);
+    lastEdit.current = 0;
+    commit(prev);
+    rerender();
+  };
+  const redo = () => {
+    const next = future.current.pop();
+    if (!next) return;
+    past.current.push(current.current);
+    lastEdit.current = 0;
+    commit(next);
+    rerender();
+  };
 
   // Autosave: one second after the last change, send only what changed.
   useEffect(() => {
@@ -40,345 +108,236 @@ function LoadedEditor({ cv }: { cv: Cv }) {
         await api.patch(cv.id, patch);
         saved.current = state;
         setStatus("saved");
+        qc.invalidateQueries({ queryKey: ["versions", cv.id] });
       } catch {
         setStatus("error");
       }
     }, 1000);
     return () => clearTimeout(timer);
-  }, [state, cv.id]);
+  }, [state, cv.id, qc]);
 
-  const preview = useMemo(() => renderCv(state.doc, state.title), [state]);
   const edit = (fn: (d: CvDoc) => void) =>
-    setState((s) => {
+    update((s) => {
       const doc = structuredClone(s.doc);
       fn(doc);
       return { ...s, doc };
     });
-  const editSection = <T extends Section["type"]>(key: string, type: T, fn: (s: Of<T>) => void) =>
+  const editSection: EditSection = (key, type, fn) =>
     edit((d) => {
       const s = d.sections[key];
-      if (s?.type === type) fn(s as Of<T>);
+      if (s?.type === type) fn(s as Of<typeof type>);
     });
-  const context = () => cvToText(state.doc);
-  const keys = [...new Set([...state.doc.layout.side, ...state.doc.layout.main])];
+
+  const keys = [...new Set([...state.doc.layout.side, ...state.doc.layout.main])].filter(
+    (k) => state.doc.sections[k],
+  );
+  const items = keys.map((key) => ({ key, section: state.doc.sections[key] as Section }));
+  const selectedKey = selected && keys.includes(selected) ? selected : (keys[0] ?? "");
+  const section = state.doc.sections[selectedKey];
   const template = getTemplate(state.doc.template);
 
-  return (
-    <div className="editor">
-      <aside className="form">
-        <header className="row">
-          <Link to="/">← CVs</Link>
-          <input
-            className="title"
-            value={state.title}
-            onChange={(e) => setState((s) => ({ ...s, title: e.target.value }))}
-            aria-label="CV title"
-          />
-          <span className={`status ${status}`}>
-            {status === "error" ? "Not saved" : status === "saving" ? "Saving…" : "Saved"}
-          </span>
-        </header>
+  // The section being edited is outlined on the page.
+  const preview = useMemo(
+    () =>
+      renderCv(state.doc, state.title).replace(
+        "</head>",
+        `<style>[data-s="${selectedKey}"]{outline:2px dashed #1b7cf5;outline-offset:8px;border-radius:2px}</style></head>`,
+      ),
+    [state, selectedKey],
+  );
 
-        <fieldset className="row">
-          <label>
-            Template{" "}
-            <select
-              value={state.doc.template}
-              onChange={(e) =>
-                edit((d) => {
-                  d.template = e.target.value;
-                })
+  const restore = async (versionId: string) => {
+    const r = await api.restore(cv.id, versionId);
+    saved.current = { title: r.title, doc: r.doc };
+    past.current = [];
+    future.current = [];
+    commit(saved.current);
+    rerender();
+    qc.invalidateQueries({ queryKey: ["versions", cv.id] });
+  };
+
+  return (
+    <Window sx={{ display: "grid", gridTemplateRows: { md: "68px 30px 1fr" } }}>
+      <AppBar
+        position="static"
+        color="inherit"
+        elevation={0}
+        sx={{ borderBottom: 1, borderColor: "divider" }}
+      >
+        <Toolbar sx={{ gap: 1.25, minHeight: 68, flexWrap: "wrap" }}>
+          <Tooltip title="All CVs">
+            <ToolButton onClick={() => navigate("/")} aria-label="All CVs">
+              <ArrowBack fontSize="small" />
+            </ToolButton>
+          </Tooltip>
+          <TextField
+            variant="standard"
+            value={state.title}
+            onChange={(e) => update((s) => ({ ...s, title: e.target.value }))}
+            slotProps={{
+              htmlInput: { "aria-label": "CV title", maxLength: 200 },
+              input: { disableUnderline: true, sx: { fontWeight: 800, fontSize: 16 } },
+            }}
+            sx={{ width: { xs: 160, sm: 260 }, mx: 0.5 }}
+          />
+          <Tooltip title="Undo">
+            <span>
+              <ToolButton aria-label="Undo" disabled={past.current.length === 0} onClick={undo}>
+                <Undo fontSize="small" />
+              </ToolButton>
+            </span>
+          </Tooltip>
+          <Tooltip title="Redo">
+            <span>
+              <ToolButton aria-label="Redo" disabled={future.current.length === 0} onClick={redo}>
+                <Redo fontSize="small" />
+              </ToolButton>
+            </span>
+          </Tooltip>
+          <Tooltip title="Version history">
+            <ToolButton
+              aria-label="Version history"
+              onClick={() =>
+                versionsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
               }
             >
-              {templates.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Accent{" "}
-            <input
-              type="color"
-              value={state.doc.style.accent ?? template.defaults.accent}
-              onChange={(e) =>
-                edit((d) => {
-                  d.style.accent = e.target.value;
-                })
-              }
-            />
-          </label>
-          <a href={api.pdfUrl(cv.id)}>Download PDF</a>
-          <button type="button" className="link" onClick={() => setShowVersions(!showVersions)}>
-            History
-          </button>
-        </fieldset>
+              <HistoryIcon fontSize="small" />
+            </ToolButton>
+          </Tooltip>
+          <Box sx={{ flex: 1 }} />
+          <Button
+            variant="outlined"
+            color="secondary"
+            startIcon={<ArticleOutlined />}
+            onClick={(e) => setTemplateMenu(e.currentTarget)}
+            sx={{ borderColor: tokens.navy, borderWidth: 1.5, "&:hover": { borderWidth: 1.5 } }}
+          >
+            {template.name} template
+          </Button>
+          <Menu anchorEl={templateMenu} open={!!templateMenu} onClose={() => setTemplateMenu(null)}>
+            {templates.map((t) => (
+              <MenuItem
+                key={t.id}
+                selected={t.id === state.doc.template}
+                onClick={() => {
+                  edit((d) => {
+                    d.template = t.id;
+                  });
+                  setTemplateMenu(null);
+                }}
+              >
+                {t.name}
+              </MenuItem>
+            ))}
+          </Menu>
+          <Button
+            variant="contained"
+            color="secondary"
+            startIcon={<DownloadIcon />}
+            component="a"
+            href={api.pdfUrl(cv.id)}
+          >
+            Export PDF
+          </Button>
+          <UserMenu />
+        </Toolbar>
+      </AppBar>
 
-        {showVersions && (
-          <Versions
-            cvId={cv.id}
-            onRestored={(r) => {
-              saved.current = { title: r.title, doc: r.doc };
-              setState(saved.current);
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 3,
+          pl: 2.25,
+          borderBottom: 1,
+          borderColor: "divider",
+          minHeight: 30,
+        }}
+      >
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, width: 150 }} role="status">
+          <Box
+            sx={{
+              width: 8,
+              height: 8,
+              borderRadius: "50%",
+              bgcolor:
+                status === "error"
+                  ? "error.main"
+                  : status === "saving"
+                    ? "warning.main"
+                    : "success.main",
             }}
           />
-        )}
+          <Typography
+            variant="caption"
+            sx={{ fontWeight: 700, color: status === "error" ? "error.main" : "text.secondary" }}
+          >
+            {status === "error" ? "Not saved" : status === "saving" ? "Saving…" : "Saved"}
+          </Typography>
+        </Box>
+        <Box
+          aria-hidden
+          sx={{
+            flex: 1,
+            height: "100%",
+            display: { xs: "none", md: "block" },
+            // A4 is 21 cm wide: a tick every cm (≈37.8 px), a long one every 5.
+            backgroundImage: `repeating-linear-gradient(90deg, #b9c3d6 0 1px, transparent 1px 37.8px), repeating-linear-gradient(90deg, #d5dce9 0 1px, transparent 1px 7.56px)`,
+            backgroundSize: "100% 9px, 100% 5px",
+            backgroundRepeat: "no-repeat",
+            backgroundPosition: "0 100%",
+          }}
+        />
+      </Box>
 
-        {keys.map((key) => {
-          const s = state.doc.sections[key];
-          if (!s) return null;
-          switch (s.type) {
-            case "profile":
-              return (
-                <fieldset key={key}>
-                  <legend>Profile</legend>
-                  {(["fullName", "headline", "email", "phone", "location"] as const).map((f) => (
-                    <label key={f}>
-                      {f}
-                      <input
-                        value={s[f]}
-                        onChange={(e) =>
-                          editSection(key, "profile", (p) => {
-                            p[f] = e.target.value;
-                          })
-                        }
-                      />
-                    </label>
-                  ))}
-                  <label>
-                    links (one per line)
-                    <textarea
-                      value={s.links.join("\n")}
-                      onChange={(e) =>
-                        editSection(key, "profile", (p) => {
-                          p.links = e.target.value.split("\n");
-                        })
-                      }
-                    />
-                  </label>
-                </fieldset>
-              );
-            case "text":
-              return (
-                <fieldset key={key}>
-                  <legend>{s.label}</legend>
-                  <RichText
-                    value={s.html}
-                    onChange={(html) =>
-                      editSection(key, "text", (t) => {
-                        t.html = html;
-                      })
-                    }
-                  />
-                  <AiButton
-                    task="summary"
-                    input={() => ({ text: htmlToText(s.html) || "(empty)", context: context() })}
-                    onInsert={(text) =>
-                      editSection(key, "text", (t) => {
-                        t.html = textToHtml(text);
-                      })
-                    }
-                  />
-                  <AiButton
-                    task="proofread"
-                    input={() => ({ text: htmlToText(s.html) })}
-                    onInsert={(text) =>
-                      editSection(key, "text", (t) => {
-                        t.html = textToHtml(text);
-                      })
-                    }
-                  />
-                </fieldset>
-              );
-            case "dated":
-              return (
-                <fieldset key={key}>
-                  <legend>{s.label}</legend>
-                  {s.items.map((item, i) => {
-                    const set = (fn: (it: DatedItem) => void) =>
-                      editSection(key, "dated", (d) => {
-                        const it = d.items[i];
-                        if (it) fn(it);
-                      });
-                    return (
-                      <div key={item.id} className="item-form">
-                        <div className="grid2">
-                          {(["title", "org", "start", "end"] as const).map((f) => (
-                            <label key={f}>
-                              {f}
-                              <input
-                                value={item[f]}
-                                onChange={(e) =>
-                                  set((it) => {
-                                    it[f] = e.target.value;
-                                  })
-                                }
-                              />
-                            </label>
-                          ))}
-                        </div>
-                        <RichText
-                          value={item.html}
-                          onChange={(html) =>
-                            set((it) => {
-                              it.html = html;
-                            })
-                          }
-                        />
-                        <AiButton
-                          task="improve"
-                          input={() => ({
-                            text: htmlToText(item.html) || item.title,
-                            context: context(),
-                          })}
-                          onInsert={(text) =>
-                            set((it) => {
-                              it.html = textToHtml(text);
-                            })
-                          }
-                        />
-                        <button
-                          type="button"
-                          className="link"
-                          onClick={() =>
-                            editSection(key, "dated", (d) => {
-                              d.items.splice(i, 1);
-                            })
-                          }
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    );
-                  })}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      editSection(key, "dated", (d) =>
-                        d.items.push({
-                          id: newId(),
-                          title: "",
-                          org: "",
-                          start: "",
-                          end: "",
-                          html: "",
-                        }),
-                      )
-                    }
-                  >
-                    Add entry
-                  </button>
-                </fieldset>
-              );
-            case "skills":
-              return (
-                <fieldset key={key}>
-                  <legend>{s.label}</legend>
-                  {s.items.map((item, i) => (
-                    <div key={item.id} className="row">
-                      <input
-                        value={item.name}
-                        aria-label="Skill"
-                        onChange={(e) =>
-                          editSection(key, "skills", (d) => {
-                            const it = d.items[i];
-                            if (it) it.name = e.target.value;
-                          })
-                        }
-                      />
-                      <input
-                        type="range"
-                        min={0}
-                        max={5}
-                        value={item.level}
-                        aria-label="Level"
-                        onChange={(e) =>
-                          editSection(key, "skills", (d) => {
-                            const it = d.items[i];
-                            if (it) it.level = Number(e.target.value);
-                          })
-                        }
-                      />
-                      <button
-                        type="button"
-                        className="link"
-                        onClick={() =>
-                          editSection(key, "skills", (d) => {
-                            d.items.splice(i, 1);
-                          })
-                        }
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      editSection(key, "skills", (d) =>
-                        d.items.push({ id: newId(), name: "", level: 3 }),
-                      )
-                    }
-                  >
-                    Add skill
-                  </button>
-                  <AiButton
-                    task="skills"
-                    input={() => ({
-                      text: s.items.map((i) => i.name).join(", ") || "(none yet)",
-                      context: context(),
-                    })}
-                    onInsert={(text) =>
-                      editSection(key, "skills", (d) => {
-                        for (const name of text
-                          .split(",")
-                          .map((n) => n.trim())
-                          .filter(Boolean)) {
-                          if (!d.items.some((i) => i.name.toLowerCase() === name.toLowerCase())) {
-                            d.items.push({ id: newId(), name: name.slice(0, 200), level: 3 });
-                          }
-                        }
-                      })
-                    }
-                  />
-                </fieldset>
-              );
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", lg: "200px minmax(0,1fr) 344px" },
+          minHeight: 0,
+          overflow: { xs: "visible", lg: "hidden" },
+        }}
+      >
+        <SectionRail items={items} selected={selectedKey} onSelect={setSelected} />
+        <Box
+          component="section"
+          aria-label="Preview"
+          sx={[
+            { overflow: "auto", py: 3, px: { xs: 1.5, md: 3 }, minHeight: { xs: 480, lg: 0 } },
+            dotted,
+          ]}
+        >
+          <Box sx={{ maxWidth: 620, mx: "auto" }}>
+            <Typography sx={{ fontWeight: 800, mb: 1.5 }}>
+              Page 1{" "}
+              <Box component="span" sx={{ color: "text.secondary", fontWeight: 600 }}>
+                · A4 · 21 × 29.7 cm
+              </Box>
+            </Typography>
+            <PageFrame html={preview} title="CV preview" />
+          </Box>
+        </Box>
+        <Inspector
+          cvId={cv.id}
+          state={state}
+          selectedKey={selectedKey}
+          section={section}
+          editSection={editSection}
+          setTemplate={(id) =>
+            edit((d) => {
+              d.template = id;
+            })
           }
-          return null;
-        })}
-      </aside>
-
-      <section className="preview">
-        <iframe title="CV preview" sandbox="" srcDoc={preview} />
-      </section>
-    </div>
-  );
-}
-
-function Versions({ cvId, onRestored }: { cvId: string; onRestored: (cv: Cv) => void }) {
-  const versions = useQuery({ queryKey: ["versions", cvId], queryFn: () => api.versions(cvId) });
-  return (
-    <fieldset>
-      <legend>History</legend>
-      {versions.data?.length === 0 && <p>No earlier versions yet.</p>}
-      <ul className="versions">
-        {versions.data?.map((v) => (
-          <li key={v.id} className="row">
-            {new Date(v.createdAt).toLocaleString()} <small>{v.reason}</small>
-            <button
-              type="button"
-              className="link"
-              onClick={async () => {
-                onRestored(await api.restore(cvId, v.id));
-                versions.refetch();
-              }}
-            >
-              Restore
-            </button>
-          </li>
-        ))}
-      </ul>
-    </fieldset>
+          setStyle={(k, v) =>
+            edit((d) => {
+              d.style[k] = v;
+            })
+          }
+          context={() => cvToText(state.doc)}
+          onRestore={restore}
+          versionsRef={versionsRef}
+        />
+      </Box>
+    </Window>
   );
 }

@@ -3,8 +3,7 @@ import { createAuthClient } from "better-auth/react";
 
 export const authClient = createAuthClient();
 
-export type CvSummary = { id: string; title: string; updatedAt: string };
-export type Cv = CvSummary & { doc: CvDoc };
+export type Cv = { id: string; title: string; updatedAt: string; doc: CvDoc };
 export type Version = { id: string; reason: string; createdAt: string };
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -17,7 +16,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  list: () => call<CvSummary[]>("/api/cvs"),
+  list: () => call<Cv[]>("/api/cvs"),
   create: (title: string) =>
     call<Cv>("/api/cvs", { method: "POST", body: JSON.stringify({ title }) }),
   get: (id: string) => call<Cv>(`/api/cvs/${id}`),

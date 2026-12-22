@@ -32,7 +32,7 @@ export const cvRoutes = new Hono<AuthEnv>()
 
   .get("/", async (c) => {
     const rows = await db
-      .select({ id: cvs.id, title: cvs.title, updatedAt: cvs.updatedAt })
+      .select({ id: cvs.id, title: cvs.title, doc: cvs.doc, updatedAt: cvs.updatedAt })
       .from(cvs)
       .where(eq(cvs.userId, c.var.userId))
       .orderBy(desc(cvs.updatedAt));
