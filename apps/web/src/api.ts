@@ -35,7 +35,7 @@ export const api = {
 
 /** Streams the AI suggestion, calling onText with the text so far. */
 export async function suggest(
-  body: { task: AiTask; text: string; context?: string },
+  body: { task: AiTask; text: string; context?: string; language?: string },
   onText: (soFar: string) => void,
   signal: AbortSignal,
 ): Promise<string> {

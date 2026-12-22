@@ -2,6 +2,7 @@ import type { AiTask } from "@cv/schema";
 import { Alert, Box, Button, Chip, LinearProgress, Paper, Stack, Typography } from "@mui/material";
 import { useRef, useState } from "react";
 import { suggest } from "../api.ts";
+import { diffWords, type Piece } from "./diff.ts";
 
 const LABELS: Record<AiTask, string> = {
   summary: "Write",
@@ -9,6 +10,37 @@ const LABELS: Record<AiTask, string> = {
   proofread: "Proofread",
   skills: "Suggest skills",
 };
+
+/** The old wording struck through and the new wording highlighted, so the change is easy to judge. */
+function Diff({ pieces }: { pieces: Piece[] }) {
+  return (
+    <Typography component="div" sx={{ whiteSpace: "pre-wrap", lineHeight: 1.6 }}>
+      {pieces.map((p, i) =>
+        p.kind === "same" ? (
+          p.text
+        ) : p.kind === "del" ? (
+          <Box
+            // biome-ignore lint/suspicious/noArrayIndexKey: the pieces never reorder
+            key={i}
+            component="del"
+            sx={{ color: "text.secondary", textDecorationColor: "#c73a3a" }}
+          >
+            {p.text}
+          </Box>
+        ) : (
+          <Box
+            // biome-ignore lint/suspicious/noArrayIndexKey: the pieces never reorder
+            key={i}
+            component="ins"
+            sx={{ textDecoration: "none", bgcolor: "#d9f3e7", color: "#0b5d40", borderRadius: 0.5 }}
+          >
+            {p.text}
+          </Box>
+        ),
+      )}
+    </Typography>
+  );
+}
 
 /**
  * Task chips that stream a suggestion into a box. Nothing changes in the CV until the user
@@ -18,8 +50,10 @@ export function AiAssist(props: {
   tasks: AiTask[];
   input: (task: AiTask) => { text: string; context?: string };
   onInsert: (task: AiTask, text: string) => void;
+  language?: string;
 }) {
   const [task, setTask] = useState<AiTask>();
+  const [before, setBefore] = useState("");
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -34,7 +68,9 @@ export function AiAssist(props: {
     setError("");
     setBusy(true);
     try {
-      await suggest({ task: t, ...props.input(t) }, setText, ctl.signal);
+      const input = props.input(t);
+      setBefore(input.text);
+      await suggest({ task: t, ...input, language: props.language }, setText, ctl.signal);
     } catch (e) {
       if (!ctl.signal.aborted) setError((e as Error).message);
     } finally {
@@ -62,7 +98,7 @@ export function AiAssist(props: {
             color={task === t ? "secondary" : "default"}
             variant={task === t ? "filled" : "outlined"}
             onClick={() => run(t)}
-            sx={{ bgcolor: task === t ? undefined : "#fff", height: 32 }}
+            sx={{ bgcolor: task === t ? undefined : "#fff", height: 34, px: 0.5, fontSize: 14 }}
           />
         ))}
       </Stack>
@@ -81,9 +117,19 @@ export function AiAssist(props: {
               {error}
             </Alert>
           ) : (
-            <Typography sx={{ whiteSpace: "pre-wrap", minHeight: 22 }}>
-              {text || (busy ? "Thinking…" : "")}
-            </Typography>
+            (() => {
+              const pieces =
+                !busy && text && (task === "improve" || task === "proofread" || task === "summary")
+                  ? diffWords(before, text)
+                  : undefined;
+              return pieces ? (
+                <Diff pieces={pieces} />
+              ) : (
+                <Typography sx={{ whiteSpace: "pre-wrap", minHeight: 22 }}>
+                  {text || (busy ? "Thinking…" : "")}
+                </Typography>
+              );
+            })()
           )}
           <Box sx={{ display: "flex", gap: 1, mt: 1.5 }}>
             <Button

@@ -16,8 +16,21 @@ export function SectionForm(props: {
   section: Section;
   editSection: EditSection;
   context: () => string;
+  language: string;
 }) {
-  const { id, section: s, editSection, context } = props;
+  const { id, section: s, editSection, context, language } = props;
+  const title = (type: "text" | "dated" | "skills", label: string) => (
+    <TextField
+      label="Section title"
+      value={label}
+      sx={{ mb: 1.75 }}
+      onChange={(e) =>
+        editSection(id, type, (d) => {
+          d.label = e.target.value;
+        })
+      }
+    />
+  );
 
   switch (s.type) {
     case "profile":
@@ -63,6 +76,7 @@ export function SectionForm(props: {
       return (
         <>
           <Group title="Content">
+            {title("text", s.label)}
             <RichText
               label={s.label}
               value={s.html}
@@ -75,11 +89,12 @@ export function SectionForm(props: {
           </Group>
           <Group title="Write with AI" hint="You decide what stays">
             <AiAssist
-              tasks={["summary", "proofread"]}
+              tasks={["summary", "improve", "proofread"]}
+              language={language}
               input={(task) =>
                 task === "summary"
                   ? { text: htmlToText(s.html) || "(empty)", context: context() }
-                  : { text: htmlToText(s.html) }
+                  : { text: htmlToText(s.html) || "(empty)" }
               }
               onInsert={(_, text) =>
                 editSection(id, "text", (t) => {
@@ -97,6 +112,7 @@ export function SectionForm(props: {
           title="Content"
           hint={`${s.items.length} ${s.items.length === 1 ? "entry" : "entries"}`}
         >
+          {title("dated", s.label)}
           <Stack spacing={1.75}>
             {s.items.map((item, i) => {
               const set = (fn: (it: DatedItem) => void) =>
@@ -111,15 +127,16 @@ export function SectionForm(props: {
                   >
                     {(
                       [
-                        ["title", "Role"],
-                        ["org", "Organisation"],
-                        ["start", "From"],
-                        ["end", "To"],
+                        ["title", "Role", true],
+                        ["org", "Organisation", true],
+                        ["start", "From", false],
+                        ["end", "To", false],
                       ] as const
-                    ).map(([f, label]) => (
+                    ).map(([f, label, wide]) => (
                       <TextField
                         key={f}
                         label={label}
+                        sx={wide ? { gridColumn: "1 / -1" } : undefined}
                         value={item[f]}
                         onChange={(e) =>
                           set((it) => {
@@ -144,6 +161,7 @@ export function SectionForm(props: {
                   >
                     <AiAssist
                       tasks={["improve"]}
+                      language={language}
                       input={() => ({
                         text: htmlToText(item.html) || item.title,
                         context: context(),
@@ -189,6 +207,7 @@ export function SectionForm(props: {
       return (
         <>
           <Group title="Content" hint={`${s.items.length} skills`}>
+            {title("skills", s.label)}
             <Stack spacing={1.5}>
               {s.items.map((item, i) => (
                 <Stack key={item.id} direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
@@ -247,6 +266,7 @@ export function SectionForm(props: {
           <Group title="Write with AI" hint="You decide what stays">
             <AiAssist
               tasks={["skills"]}
+              language={language}
               input={() => ({
                 text: s.items.map((i) => i.name).join(", ") || "(none yet)",
                 context: context(),

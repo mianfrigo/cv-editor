@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { AI_TASKS, type AiTask } from "@cv/schema";
+import { AI_TASKS, type AiTask, LANGUAGES } from "@cv/schema";
 import { Hono } from "hono";
 import { streamText } from "hono/streaming";
 import { z } from "zod";
@@ -25,6 +25,7 @@ const Body = z.object({
   task: z.enum(AI_TASKS),
   text: z.string().min(1).max(20_000),
   context: z.string().max(40_000).optional(),
+  language: z.enum(LANGUAGES.map((l) => l.code) as [string, ...string[]]).optional(),
 });
 
 let client: Anthropic | undefined;
@@ -32,7 +33,8 @@ let client: Anthropic | undefined;
 export const aiRoutes = new Hono<AuthEnv>().use(requireUser).post("/suggest", async (c) => {
   const parsed = Body.safeParse(await c.req.json().catch(() => undefined));
   if (!parsed.success) return c.json({ error: "invalid", issues: parsed.error.issues }, 400);
-  const { task, text, context } = parsed.data;
+  const { task, text, context, language } = parsed.data;
+  const languageName = LANGUAGES.find((l) => l.code === language)?.name;
 
   // ponytail: no per-user rate limit yet. Add one before opening sign-ups.
   client ??= new Anthropic();
@@ -42,7 +44,9 @@ export const aiRoutes = new Hono<AuthEnv>().use(requireUser).post("/suggest", as
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     output_config: { effort: "medium" },
-    system: PROMPTS[task],
+    system: languageName
+      ? `${PROMPTS[task]} Write the reply in ${languageName}, whatever language the input is in.`
+      : PROMPTS[task],
     messages: [
       {
         role: "user",

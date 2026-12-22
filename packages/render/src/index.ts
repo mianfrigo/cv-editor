@@ -14,7 +14,7 @@ const base = `
 @page { size: A4; margin: 0; }
 html, body { margin: 0; }
 body { font-family: var(--font); color: var(--text); background: var(--background);
-  font-size: 10.5pt; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  font-size: var(--size); line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page { width: 210mm; min-height: 297mm; padding: 16mm; }
 h1 { font-size: 22pt; margin: 0; line-height: 1.1; }
 h2 { font-size: 10pt; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); margin: 0 0 6px; }
@@ -67,7 +67,7 @@ export function getTemplate(id: string): Template {
 export function renderCv(doc: CvDoc, title = "CV"): string {
   const t = getTemplate(doc.template);
   const style = { ...t.defaults, ...doc.style };
-  const vars = `:root{--accent:${style.accent};--text:${style.text};--background:${style.background};--font:${style.font};}`;
+  const vars = `:root{--accent:${style.accent};--text:${style.text};--background:${style.background};--font:${style.font};--size:${style.fontSize ?? 14}px;}`;
   const list = (keys: string[]) =>
     keys.map((k) => (doc.sections[k] ? tag(k, renderSection(doc.sections[k])) : "")).join("");
 
@@ -80,7 +80,7 @@ export function renderCv(doc: CvDoc, title = "CV"): string {
           ...doc.layout.side.filter((k) => doc.sections[k]?.type !== "profile"),
         ]);
 
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>${vars}${base}${t.css}</style></head><body><div class="page">${body}</div></body></html>`;
+  return `<!doctype html><html lang="${doc.language ?? "en"}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${vars}${base}${t.css}</style></head><body><div class="page">${body}</div></body></html>`;
 }
 
 /** Marks a section with its key so the editor can highlight the one being edited. */
