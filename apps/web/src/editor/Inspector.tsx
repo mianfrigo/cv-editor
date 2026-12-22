@@ -1,4 +1,4 @@
-import { getTemplate, templates } from "@cv/render";
+import { getTemplate } from "@cv/render";
 import type { Section, StyleTokens } from "@cv/schema";
 import AddIcon from "@mui/icons-material/Add";
 import CloseIcon from "@mui/icons-material/Close";
@@ -11,8 +11,6 @@ import {
   Skeleton,
   Stack,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
@@ -39,7 +37,7 @@ export function Inspector(props: {
   selectedKey: string;
   section: Section | undefined;
   editSection: EditSection;
-  setTemplate: (id: string) => void;
+  onChangeTemplate: () => void;
   setStyle: (patch: Partial<StyleTokens>) => void;
   context: () => string;
   language: string;
@@ -105,21 +103,20 @@ export function Inspector(props: {
       )}
 
       <Group title="Style">
-        <ToggleButtonGroup
-          exclusive
-          fullWidth
-          size="small"
-          value={state.doc.template}
-          aria-label="Template"
-          onChange={(_, v: string | null) => v && props.setTemplate(v)}
-          sx={{ mb: 1.75, bgcolor: "#fff" }}
+        <Stack
+          direction="row"
+          sx={{ alignItems: "center", justifyContent: "space-between", mb: 1.75 }}
         >
-          {templates.map((t) => (
-            <ToggleButton key={t.id} value={t.id}>
-              {t.name}
-            </ToggleButton>
-          ))}
-        </ToggleButtonGroup>
+          <Box>
+            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
+              Template
+            </Typography>
+            <Typography sx={{ fontWeight: 800 }}>{template.name}</Typography>
+          </Box>
+          <Button size="small" variant="outlined" onClick={props.onChangeTemplate}>
+            Change
+          </Button>
+        </Stack>
         <Box sx={{ display: "grid", gridTemplateColumns: "1fr 96px", gap: 1.25, mb: 1.75 }}>
           <TextField
             select

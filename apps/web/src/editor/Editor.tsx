@@ -1,4 +1,4 @@
-import { getTemplate, renderCv, templates } from "@cv/render";
+import { getTemplate, renderCv } from "@cv/render";
 import { type CvDoc, diffPatch, LANGUAGES, type Section } from "@cv/schema";
 import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
 import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
@@ -30,6 +30,7 @@ import { tokens } from "../theme.ts";
 import { dotted, Loading, PageFrame, ToolButton, UserMenu, Window } from "../ui.tsx";
 import { Inspector } from "./Inspector.tsx";
 import { SectionRail } from "./SectionRail.tsx";
+import { TemplatePicker } from "./TemplatePicker.tsx";
 import { cvToText } from "./text.ts";
 import type { EditSection, Of, State } from "./types.ts";
 
@@ -80,7 +81,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   const saved = useRef(state);
   const [status, setStatus] = useState<"saved" | "saving" | "error">("saved");
   const [selected, setSelected] = useState<string>();
-  const [templateMenu, setTemplateMenu] = useState<HTMLElement | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [navMenu, setNavMenu] = useState<HTMLElement | null>(null);
   const [panelOpen, setPanelOpen] = useState(true);
   const [savedAt, setSavedAt] = useState(() => Date.parse(cv.updatedAt) || Date.now());
@@ -336,27 +337,23 @@ function LoadedEditor({ cv }: { cv: Cv }) {
             variant="outlined"
             color="secondary"
             startIcon={<ArticleOutlined />}
-            onClick={(e) => setTemplateMenu(e.currentTarget)}
+            onClick={() => setPickerOpen(true)}
             sx={{ borderColor: tokens.navy, borderWidth: 1.5, "&:hover": { borderWidth: 1.5 } }}
           >
             {template.name} template
           </Button>
-          <Menu anchorEl={templateMenu} open={!!templateMenu} onClose={() => setTemplateMenu(null)}>
-            {templates.map((t) => (
-              <MenuItem
-                key={t.id}
-                selected={t.id === state.doc.template}
-                onClick={() => {
-                  edit((d) => {
-                    d.template = t.id;
-                  });
-                  setTemplateMenu(null);
-                }}
-              >
-                {t.name}
-              </MenuItem>
-            ))}
-          </Menu>
+          <TemplatePicker
+            open={pickerOpen}
+            doc={state.doc}
+            title={state.title}
+            onClose={() => setPickerOpen(false)}
+            onPick={(id) => {
+              edit((d) => {
+                d.template = id;
+              });
+              setPickerOpen(false);
+            }}
+          />
           <TextField
             select
             label="Language"
@@ -511,11 +508,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
             selectedKey={selectedKey}
             section={section}
             editSection={editSection}
-            setTemplate={(id) =>
-              edit((d) => {
-                d.template = id;
-              })
-            }
+            onChangeTemplate={() => setPickerOpen(true)}
             setStyle={(patch) =>
               edit((d) => {
                 Object.assign(d.style, patch);
