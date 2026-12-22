@@ -11,7 +11,7 @@ export async function htmlToPdf(html: string): Promise<Uint8Array> {
     await page.setContent(html, { waitUntil: "load" });
     // Web fonts load lazily; wait for them, but never hang the export if the font host is unreachable.
     await Promise.race([page.evaluate("document.fonts.ready"), page.waitForTimeout(5000)]);
-    return await page.pdf({ format: "A4", printBackground: true });
+    return await page.pdf({ preferCSSPageSize: true, printBackground: true });
   } finally {
     await page.close();
   }

@@ -1,3 +1,4 @@
+import { PAGE_SIZES, type PageSize } from "@cv/schema";
 import {
   Avatar,
   Box,
@@ -15,9 +16,15 @@ import { useNavigate } from "react-router";
 import { authClient } from "./api.ts";
 import { tokens } from "./theme.ts";
 
-/** A4 at 96 dpi. */
+/** A4 at 96 dpi: the size template thumbnails are drawn at. */
 export const PAGE_W = 794;
 export const PAGE_H = 1123;
+
+/** A paper size at 96 dpi. */
+export function pagePx(size: PageSize = "a4") {
+  const p = PAGE_SIZES[size];
+  return { w: Math.round((p.w * 96) / 25.4), h: Math.round((p.h * 96) / 25.4) };
+}
 
 export const dotted = {
   bgcolor: "#f6f9ff",
@@ -150,10 +157,17 @@ export function UserMenu() {
  * An A4 page shown at a width that fits its box. The same HTML becomes the PDF, so what is
  * shown here is what prints. `thumb` crops to one page and ignores the pointer.
  */
-export function PageFrame(props: { html: string; title: string; thumb?: boolean; pad?: number }) {
+export function PageFrame(props: {
+  html: string;
+  title: string;
+  thumb?: boolean;
+  pad?: number;
+  size?: PageSize;
+}) {
+  const { w: PW, h: PH } = pagePx(props.size);
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
-  const [height, setHeight] = useState(PAGE_H);
+  const [height, setHeight] = useState(PH);
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -164,13 +178,13 @@ export function PageFrame(props: { html: string; title: string; thumb?: boolean;
     return () => ro.disconnect();
   }, []);
 
-  const scale = width ? Math.min(1, (width - 2 * (props.pad ?? 0)) / PAGE_W) : 0.5;
-  const h = props.thumb ? PAGE_H : height;
+  const scale = width ? Math.min(1, (width - 2 * (props.pad ?? 0)) / PW) : 0.5;
+  const h = props.thumb ? PH : height;
   return (
     <Box ref={box} sx={{ width: "100%" }}>
       <Box
         sx={{
-          width: PAGE_W * scale,
+          width: PW * scale,
           height: h * scale,
           mx: "auto",
           bgcolor: "#fff",
@@ -189,10 +203,10 @@ export function PageFrame(props: { html: string; title: string; thumb?: boolean;
           tabIndex={props.thumb ? -1 : undefined}
           onLoad={(e) => {
             const h = e.currentTarget.contentDocument?.documentElement.scrollHeight;
-            if (h) setHeight(Math.max(PAGE_H, h));
+            if (h) setHeight(Math.max(PH, h));
           }}
           style={{
-            width: PAGE_W,
+            width: PW,
             height: h,
             border: 0,
             display: "block",

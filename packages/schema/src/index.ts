@@ -62,6 +62,19 @@ export const Section = z.discriminatedUnion("type", [
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
+/**
+ * Paper sizes in mm. `scale` shrinks the whole layout on small paper (A5 is a quarter of an A4
+ * sheet, so the A4-designed columns and photos are scaled down to fit).
+ */
+export const PAGE_SIZES = {
+  a4: { label: "A4", w: 210, h: 297, scale: 1 },
+  a5: { label: "A5", w: 148, h: 210, scale: 0.8 },
+  letter: { label: "Letter", w: 215.9, h: 279.4, scale: 1 },
+  legal: { label: "Legal", w: 215.9, h: 355.6, scale: 1 },
+} as const;
+export type PageSize = keyof typeof PAGE_SIZES;
+export const PAGE_SIZE_IDS = Object.keys(PAGE_SIZES) as [PageSize, ...PageSize[]];
+
 export const StyleTokens = z.object({
   accent: color,
   text: color,
@@ -73,6 +86,8 @@ export const StyleTokens = z.object({
   secondary: color.optional(),
   /** Colour of links in the contact details. */
   link: color.optional(),
+  /** Paper size. A4 when absent. */
+  pageSize: z.enum(PAGE_SIZE_IDS).optional(),
   /** Number printed pages in the PDF. */
   pageNumbers: z.boolean().optional(),
   /** Body text size in px; headings scale with the page. */

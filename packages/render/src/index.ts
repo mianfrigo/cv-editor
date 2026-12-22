@@ -1,4 +1,4 @@
-import { type CvDoc, PHOTO_PATTERN, type Section, type SkillItem } from "@cv/schema";
+import { type CvDoc, PAGE_SIZES, PHOTO_PATTERN, type Section, type SkillItem } from "@cv/schema";
 
 import { fontLinks } from "./fonts.ts";
 import { getTemplate, type Template, templates } from "./templates.ts";
@@ -8,11 +8,10 @@ export { getTemplate, type Template, templates };
 
 const base = `
 * { box-sizing: border-box; }
-@page { size: A4; margin: 0; }
 html, body { margin: 0; }
 body { font-family: var(--font); color: var(--text); background: var(--background);
   font-size: var(--size); line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.page { width: 210mm; min-height: 297mm; padding: 16mm; }
+.page { width: var(--page-w); min-height: var(--page-h); zoom: var(--zoom); padding: 16mm; }
 h1 { font-family: var(--header-font); font-size: 22pt; margin: 0; line-height: 1.1; }
 h2 { font-family: var(--header-font); font-size: 10pt; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); margin: 0 0 6px; }
 section { margin-bottom: 16px; break-inside: avoid; }
@@ -48,6 +47,7 @@ export function resolveStyle(doc: Pick<CvDoc, "template" | "style">) {
     link: s.link ?? s.accent,
     fontSize: s.fontSize ?? 14,
     pageNumbers: s.pageNumbers ?? false,
+    pageSize: s.pageSize ?? "a4",
   };
 }
 
@@ -69,7 +69,10 @@ export function renderCv(doc: CvDoc, title = "CV"): string {
   const style = { ...t.defaults, ...doc.style };
   const secondary = style.secondary ?? "color-mix(in srgb, var(--text) 62%, var(--background))";
   const vars = `:root{--accent:${style.accent};--text:${style.text};--background:${style.background};--font:${style.font};--header-font:${style.headerFont ?? style.font};--secondary:${secondary};--link:${style.link ?? "var(--accent)"};--size:${style.fontSize ?? 14}px;--on-accent:${onAccent(style.accent)};}`;
-  const numbers = style.pageNumbers ? pageNumbers(secondary, style.font) : "";
+  const paper = PAGE_SIZES[style.pageSize ?? "a4"];
+  const mm = (n: number) => `${+(n / paper.scale).toFixed(2)}mm`;
+  const page = `@page{size:${paper.w}mm ${paper.h}mm;margin:0}:root{--zoom:${paper.scale};--page-w:${mm(paper.w)};--page-h:${mm(paper.h)}}`;
+  const numbers = style.pageNumbers ? pageNumbers(secondary, style.font, mm(paper.h - 10)) : "";
   const links = fontLinks([style.font, style.headerFont ?? style.font]);
   const list = (keys: string[]) =>
     keys.map((k) => (doc.sections[k] ? tag(k, renderSection(doc.sections[k], t)) : "")).join("");
@@ -90,7 +93,7 @@ export function renderCv(doc: CvDoc, title = "CV"): string {
     ]);
   }
 
-  return `<!doctype html><html lang="${doc.language ?? "en"}"><head><meta charset="utf-8"><title>${esc(title)}</title>${links}<style>${vars}${base}${t.css}${numbers}</style></head><body><div class="page">${body}</div></body></html>`;
+  return `<!doctype html><html lang="${doc.language ?? "en"}"><head><meta charset="utf-8"><title>${esc(title)}</title>${links}<style>${vars}${page}${base}${t.css}${numbers}</style></head><body><div class="page">${body}</div></body></html>`;
 }
 
 /** Marks a section with its key so the editor can highlight the one being edited. */
@@ -134,11 +137,11 @@ function contactItem(c: string): string {
 }
 
 /** Printed pages get a number in a strip under the content; the preview shows a "1" on the sheet. */
-function pageNumbers(color: string, font: string): string {
+function pageNumbers(color: string, font: string, printHeight: string): string {
   return `
 @page { margin: 0 0 10mm; @bottom-center { content: counter(page); font: 8pt ${font}; color: ${color}; } }
 html { background: var(--background); }
-@media print { .page { min-height: 287mm; } }
+@media print { :root { --page-h: ${printHeight}; } }
 @media screen { .page { position: relative; } .page::after { content: "1"; position: absolute; left: 0; right: 0; bottom: 4mm; text-align: center; font-size: 8pt; color: ${color}; } }`;
 }
 

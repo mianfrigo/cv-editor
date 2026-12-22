@@ -1,5 +1,5 @@
 import { FONTS, getTemplate, resolveStyle } from "@cv/render";
-import type { Section, StyleTokens } from "@cv/schema";
+import { PAGE_SIZES, type PageSize, type Section, type StyleTokens } from "@cv/schema";
 import CloseIcon from "@mui/icons-material/Close";
 import {
   Box,
@@ -194,6 +194,20 @@ export function Inspector(props: {
           </Box>
         </Stack>
 
+        <Divider />
+        <TextField
+          select
+          label="Page size"
+          value={style.pageSize}
+          onChange={(e) => props.setStyle({ pageSize: e.target.value as PageSize })}
+          sx={{ my: 1.5 }}
+        >
+          {Object.entries(PAGE_SIZES).map(([id, p]) => (
+            <MenuItem key={id} value={id}>
+              {p.label} · {+(p.w / 10).toFixed(1)} × {+(p.h / 10).toFixed(1)} cm
+            </MenuItem>
+          ))}
+        </TextField>
         <Divider />
         <FormControlLabel
           labelPlacement="start"
