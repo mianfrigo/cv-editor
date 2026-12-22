@@ -30,6 +30,8 @@ export const DatedItem = z.object({
   id,
   title: short,
   org: short,
+  /** Where the organisation name links to: a web address, with or without https://. */
+  orgUrl: z.string().max(300).optional(),
   start: short,
   end: short,
   html,

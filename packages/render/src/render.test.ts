@@ -1,6 +1,6 @@
 import { starterDoc } from "@cv/schema";
 import { expect, test } from "vitest";
-import { renderCv, resolveStyle, templates } from "./index.ts";
+import { renderCv, resolveStyle, templates, webHref } from "./index.ts";
 
 test("renders sections and escapes plain text", () => {
   const doc = starterDoc();
@@ -97,4 +97,40 @@ test("page size sets the @page box and the layout width; A4 is the default", () 
   expect(html).toContain("@page{size:148mm 210mm;margin:0}");
   expect(html).toContain("--zoom:0.8;--page-w:185mm;--page-h:262.5mm");
   expect(resolveStyle(doc).pageSize).toBe("a5");
+});
+
+test("organisation links only for web addresses, never javascript:", () => {
+  const doc = starterDoc();
+  doc.sections.experience = {
+    type: "dated",
+    label: "Experience",
+    items: [
+      {
+        id: "a",
+        title: "Dev",
+        org: "Acme",
+        orgUrl: "acme.com/careers",
+        start: "",
+        end: "",
+        html: "",
+      },
+      {
+        id: "b",
+        title: "Dev",
+        org: "Evil",
+        orgUrl: "javascript:alert(1)",
+        start: "",
+        end: "",
+        html: "",
+      },
+      { id: "c", title: "Dev", org: "", orgUrl: "acme.com", start: "", end: "", html: "" },
+    ],
+  };
+  const html = renderCv(doc);
+  expect(html).toContain('<div class="org"><a href="https://acme.com/careers">Acme</a></div>');
+  expect(html).toContain('<div class="org">Evil</div>');
+  expect(html).not.toContain("javascript:");
+  expect(html).toContain('<div class="org"></div>');
+  expect(html).toContain(".org a { color: var(--link);");
+  expect(webHref("https://x.io/a")).toBe("https://x.io/a");
 });

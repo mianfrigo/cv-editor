@@ -21,6 +21,7 @@ section { margin-bottom: 16px; break-inside: avoid; }
 .item-head { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
 .dates { font-weight: 400; white-space: nowrap; color: var(--secondary); }
 .org { font-style: italic; }
+.org a { color: var(--link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
 .rich p { margin: 4px 0; } .rich ul { margin: 4px 0; padding-left: 18px; }
 .skills { list-style: none; padding: 0; margin: 0; }
 .skills li { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
@@ -117,7 +118,7 @@ function renderSection(s: Section, t: Template): string {
       return `<section><h2>${esc(s.label)}</h2>${s.items
         .map(
           (i) =>
-            `<div class="item"><div class="item-head"><span>${esc(i.title)}</span><span class="dates">${esc([i.start, i.end].filter(Boolean).join(" – "))}</span></div><div class="org">${esc(i.org)}</div><div class="rich">${i.html}</div></div>`,
+            `<div class="item"><div class="item-head"><span>${esc(i.title)}</span><span class="dates">${esc([i.start, i.end].filter(Boolean).join(" – "))}</span></div><div class="org">${orgName(i.org, i.orgUrl)}</div><div class="rich">${i.html}</div></div>`,
         )
         .join("")}</section>`;
     case "skills":
@@ -131,9 +132,21 @@ function renderSection(s: Section, t: Template): string {
 /** Emails and web addresses become links (styled by the Link colour); anything else stays text. */
 function contactItem(c: string): string {
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) return `<a href="mailto:${esc(c)}">${esc(c)}</a>`;
-  if (/^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(c))
-    return `<a href="${/^https?:/i.test(c) ? "" : "https://"}${esc(c)}">${esc(c)}</a>`;
-  return esc(c);
+  const href = webHref(c);
+  return href ? `<a href="${esc(href)}">${esc(c)}</a>` : esc(c);
+}
+
+/** An http(s) address, with https:// added when missing; null for anything else (never javascript:). */
+export function webHref(url: string): string | null {
+  const u = url.trim();
+  if (!/^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(u)) return null;
+  return /^https?:/i.test(u) ? u : `https://${u}`;
+}
+
+/** The organisation name, linked when it has a usable address. */
+function orgName(org: string, url = ""): string {
+  const href = org && webHref(url);
+  return href ? `<a href="${esc(href)}">${esc(org)}</a>` : esc(org);
 }
 
 /** Printed pages get a number in a strip under the content; the preview shows a "1" on the sheet. */
