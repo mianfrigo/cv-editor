@@ -19,6 +19,7 @@ import { useState } from "react";
 import { Group } from "../ui.tsx";
 import { AiAssist } from "./AiAssist.tsx";
 import { photoFromFile } from "./photo.ts";
+import { moveItem, SortableRow } from "./Reorder.tsx";
 import { RichText } from "./RichText.tsx";
 import { htmlToText, textToHtml } from "./text.ts";
 import type { EditSection } from "./types.ts";
@@ -188,84 +189,97 @@ export function SectionForm(props: {
           {title("dated", s.label)}
           <Stack spacing={1.75}>
             {s.items.map((item, i) => {
+              const move = (from: number, to: number) =>
+                editSection(id, "dated", (d) => moveItem(d.items, from, to));
               const set = (fn: (it: DatedItem) => void) =>
                 editSection(id, "dated", (d) => {
                   const it = d.items[i];
                   if (it) fn(it);
                 });
               return (
-                <Paper key={item.id} variant="outlined" sx={{ p: 1.5, borderRadius: 3 }}>
-                  <Box
-                    sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.25, mb: 1.25 }}
-                  >
-                    {(
-                      [
-                        ["title", "Role", true],
-                        ["org", "Organisation", true],
-                        ["orgUrl", "Organisation link", true],
-                        ["start", "From", false],
-                        ["end", "To", false],
-                      ] as const
-                    ).map(([f, label, wide]) => {
-                      const badLink = f === "orgUrl" && !!item.orgUrl && !webHref(item.orgUrl);
-                      return (
-                        <TextField
-                          key={f}
-                          label={label}
-                          placeholder={f === "orgUrl" ? "example.com (optional)" : undefined}
-                          sx={wide ? { gridColumn: "1 / -1" } : undefined}
-                          value={item[f] ?? ""}
-                          error={badLink}
-                          helperText={badLink ? "Enter a web address, like example.com" : undefined}
-                          onChange={(e) =>
-                            set((it) => {
-                              it[f] = e.target.value;
-                            })
-                          }
-                        />
-                      );
-                    })}
-                  </Box>
-                  <RichText
-                    label={`${item.title || "Entry"} details`}
-                    value={item.html}
-                    onChange={(html) =>
-                      set((it) => {
-                        it.html = html;
-                      })
-                    }
-                  />
-                  <Stack
-                    direction="row"
-                    sx={{ alignItems: "flex-start", justifyContent: "space-between", mt: 1.25 }}
-                  >
-                    <AiAssist
-                      tasks={["improve"]}
-                      language={language}
-                      input={() => ({
-                        text: htmlToText(item.html) || item.title,
-                        context: context(),
+                <SortableRow
+                  key={item.id}
+                  top
+                  index={i}
+                  count={s.items.length}
+                  label={item.title || "entry"}
+                  onMove={move}
+                >
+                  <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 3 }}>
+                    <Box
+                      sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.25, mb: 1.25 }}
+                    >
+                      {(
+                        [
+                          ["title", "Role", true],
+                          ["org", "Organisation", true],
+                          ["orgUrl", "Organisation link", true],
+                          ["start", "From", false],
+                          ["end", "To", false],
+                        ] as const
+                      ).map(([f, label, wide]) => {
+                        const badLink = f === "orgUrl" && !!item.orgUrl && !webHref(item.orgUrl);
+                        return (
+                          <TextField
+                            key={f}
+                            label={label}
+                            placeholder={f === "orgUrl" ? "example.com (optional)" : undefined}
+                            sx={wide ? { gridColumn: "1 / -1" } : undefined}
+                            value={item[f] ?? ""}
+                            error={badLink}
+                            helperText={
+                              badLink ? "Enter a web address, like example.com" : undefined
+                            }
+                            onChange={(e) =>
+                              set((it) => {
+                                it[f] = e.target.value;
+                              })
+                            }
+                          />
+                        );
                       })}
-                      onInsert={(_, text) =>
+                    </Box>
+                    <RichText
+                      label={`${item.title || "Entry"} details`}
+                      value={item.html}
+                      onChange={(html) =>
                         set((it) => {
-                          it.html = textToHtml(text);
+                          it.html = html;
                         })
                       }
                     />
-                    <Tooltip title="Remove entry">
-                      <IconButton
-                        aria-label="Remove entry"
-                        onClick={() =>
-                          editSection(id, "dated", (d) => {
-                            d.items.splice(i, 1);
+                    <Stack
+                      direction="row"
+                      sx={{ alignItems: "flex-start", justifyContent: "space-between", mt: 1.25 }}
+                    >
+                      <AiAssist
+                        tasks={["improve"]}
+                        language={language}
+                        input={() => ({
+                          text: htmlToText(item.html) || item.title,
+                          context: context(),
+                        })}
+                        onInsert={(_, text) =>
+                          set((it) => {
+                            it.html = textToHtml(text);
                           })
                         }
-                      >
-                        <DeleteOutline />
-                      </IconButton>
-                    </Tooltip>
-                  </Stack>
-                </Paper>
+                      />
+                      <Tooltip title="Remove entry">
+                        <IconButton
+                          aria-label="Remove entry"
+                          onClick={() =>
+                            editSection(id, "dated", (d) => {
+                              d.items.splice(i, 1);
+                            })
+                          }
+                        >
+                          <DeleteOutline />
+                        </IconButton>
+                      </Tooltip>
+                    </Stack>
+                  </Paper>
+                </SortableRow>
               );
             })}
             <Button
@@ -290,45 +304,56 @@ export function SectionForm(props: {
             {title("skills", s.label)}
             <Stack spacing={1.5}>
               {s.items.map((item, i) => (
-                <Stack key={item.id} direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-                  <TextField
-                    value={item.name}
-                    placeholder="Skill"
-                    slotProps={{ htmlInput: { "aria-label": "Skill" } }}
-                    onChange={(e) =>
-                      editSection(id, "skills", (d) => {
-                        const it = d.items[i];
-                        if (it) it.name = e.target.value;
-                      })
-                    }
-                  />
-                  <Slider
-                    size="small"
-                    min={0}
-                    max={5}
-                    step={1}
-                    marks
-                    value={item.level}
-                    aria-label={`${item.name || "Skill"} level`}
-                    sx={{ width: 110, flex: "none", mx: 0.5 }}
-                    onChange={(_, v) =>
-                      editSection(id, "skills", (d) => {
-                        const it = d.items[i];
-                        if (it) it.level = v as number;
-                      })
-                    }
-                  />
-                  <IconButton
-                    aria-label={`Remove ${item.name || "skill"}`}
-                    onClick={() =>
-                      editSection(id, "skills", (d) => {
-                        d.items.splice(i, 1);
-                      })
-                    }
-                  >
-                    <DeleteOutline />
-                  </IconButton>
-                </Stack>
+                <SortableRow
+                  key={item.id}
+                  index={i}
+                  count={s.items.length}
+                  label={item.name || "skill"}
+                  onMove={(from, to) =>
+                    editSection(id, "skills", (d) => moveItem(d.items, from, to))
+                  }
+                >
+                  <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+                    <TextField
+                      value={item.name}
+                      placeholder="Skill"
+                      sx={{ flex: 1, minWidth: 0 }}
+                      slotProps={{ htmlInput: { "aria-label": "Skill" } }}
+                      onChange={(e) =>
+                        editSection(id, "skills", (d) => {
+                          const it = d.items[i];
+                          if (it) it.name = e.target.value;
+                        })
+                      }
+                    />
+                    <Slider
+                      size="small"
+                      min={0}
+                      max={5}
+                      step={1}
+                      marks
+                      value={item.level}
+                      aria-label={`${item.name || "Skill"} level`}
+                      sx={{ width: 72, flex: "none", mx: 0.5 }}
+                      onChange={(_, v) =>
+                        editSection(id, "skills", (d) => {
+                          const it = d.items[i];
+                          if (it) it.level = v as number;
+                        })
+                      }
+                    />
+                    <IconButton
+                      aria-label={`Remove ${item.name || "skill"}`}
+                      onClick={() =>
+                        editSection(id, "skills", (d) => {
+                          d.items.splice(i, 1);
+                        })
+                      }
+                    >
+                      <DeleteOutline />
+                    </IconButton>
+                  </Stack>
+                </SortableRow>
               ))}
               <Button
                 variant="outlined"
