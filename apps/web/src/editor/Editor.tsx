@@ -7,6 +7,7 @@ import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
 import HistoryIcon from "@mui/icons-material/History";
 import MenuIcon from "@mui/icons-material/Menu";
+import PaletteOutlined from "@mui/icons-material/PaletteOutlined";
 import Redo from "@mui/icons-material/Redo";
 import Undo from "@mui/icons-material/Undo";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
@@ -32,9 +33,11 @@ import { dotted, Loading, PageFrame, pagePx, ToolButton, UserMenu, Window } from
 import { Inspector } from "./Inspector.tsx";
 import { PdfPreview } from "./PdfPreview.tsx";
 import { type Preset, SectionRail } from "./SectionRail.tsx";
+import { StylePanel } from "./StylePanel.tsx";
 import { TemplatePicker } from "./TemplatePicker.tsx";
 import { cvToText } from "./text.ts";
 import type { EditSection, Of, State } from "./types.ts";
+import { VersionsPanel } from "./VersionsPanel.tsx";
 import { stepZoom, ZoomBar } from "./ZoomBar.tsx";
 
 export function Editor() {
@@ -90,7 +93,9 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   const [zoom, setZoom] = useState<number>();
   const [fit, setFit] = useState(0.78);
   const [navMenu, setNavMenu] = useState<HTMLElement | null>(null);
-  const [panelOpen, setPanelOpen] = useState(true);
+  // The one side panel that is open: the section form, the page style or the version history.
+  const [panel, setPanel] = useState<"edit" | "style" | "history" | null>("edit");
+  const togglePanel = (p: "edit" | "style" | "history") => setPanel((v) => (v === p ? null : p));
   const [savedAt, setSavedAt] = useState(() => Date.parse(cv.updatedAt) || Date.now());
   const versions = useQuery({ queryKey: ["versions", cv.id], queryFn: () => api.versions(cv.id) });
   // Keeps "edited 5 min ago" fresh.
@@ -99,7 +104,6 @@ function LoadedEditor({ cv }: { cv: Cv }) {
     const t = setInterval(tick, 30_000);
     return () => clearInterval(t);
   }, []);
-  const versionsRef = useRef<HTMLDivElement>(null);
 
   // Undo/redo. Edits made within a short burst of typing count as one step.
   const past = useRef<State[]>([]);
@@ -297,12 +301,12 @@ function LoadedEditor({ cv }: { cv: Cv }) {
               {fullName ? `${fullName} · ` : ""}edited {ago(savedAt)}
             </Typography>
           </Box>
-          <Tooltip title={panelOpen ? "Hide edit panel" : "Show edit panel"}>
+          <Tooltip title={panel === "edit" ? "Hide edit panel" : "Show edit panel"}>
             <ToolButton
               aria-label="Edit panel"
-              aria-pressed={panelOpen}
-              onClick={() => setPanelOpen((v) => !v)}
-              sx={iconSx(panelOpen)}
+              aria-pressed={panel === "edit"}
+              onClick={() => togglePanel("edit")}
+              sx={iconSx(panel === "edit")}
             >
               <DescriptionOutlined fontSize="small" />
             </ToolButton>
@@ -324,15 +328,21 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           <Tooltip title="Version history">
             <ToolButton
               aria-label="Version history"
-              onClick={() => {
-                setPanelOpen(true);
-                setTimeout(
-                  () => versionsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
-                  50,
-                );
-              }}
+              aria-pressed={panel === "history"}
+              onClick={() => togglePanel("history")}
+              sx={iconSx(panel === "history")}
             >
               <HistoryIcon fontSize="small" />
+            </ToolButton>
+          </Tooltip>
+          <Tooltip title="Page style">
+            <ToolButton
+              aria-label="Page style"
+              aria-pressed={panel === "style"}
+              onClick={() => togglePanel("style")}
+              sx={iconSx(panel === "style")}
+            >
+              <PaletteOutlined fontSize="small" />
             </ToolButton>
           </Tooltip>
           <Box sx={{ flex: 1 }} />
@@ -459,7 +469,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           display: "grid",
           gridTemplateColumns: {
             xs: "1fr",
-            lg: panelOpen ? "200px minmax(0,1fr) 420px" : "200px minmax(0,1fr)",
+            lg: panel ? "200px minmax(0,1fr) 420px" : "200px minmax(0,1fr)",
           },
           minHeight: 0,
           overflow: { xs: "visible", lg: "hidden" },
@@ -470,7 +480,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           selected={selectedKey}
           onSelect={(k) => {
             setSelected(k);
-            setPanelOpen(true);
+            setPanel("edit");
           }}
           onAdd={addSection}
         />
@@ -553,13 +563,19 @@ function LoadedEditor({ cv }: { cv: Cv }) {
             onFit={() => setZoom(undefined)}
           />
         </Box>
-        {panelOpen && (
+        {panel === "edit" && (
           <Inspector
-            cvId={cv.id}
-            state={state}
             selectedKey={selectedKey}
             section={section}
             editSection={editSection}
+            context={() => cvToText(state.doc)}
+            language={state.doc.language ?? "en"}
+            onClose={() => setPanel(null)}
+          />
+        )}
+        {panel === "style" && (
+          <StylePanel
+            state={state}
             onChangeTemplate={() => setPickerOpen(true)}
             setStyle={(patch) =>
               edit((d) => {
@@ -571,12 +587,15 @@ function LoadedEditor({ cv }: { cv: Cv }) {
                 d.style = {};
               })
             }
-            context={() => cvToText(state.doc)}
-            language={state.doc.language ?? "en"}
+            onClose={() => setPanel(null)}
+          />
+        )}
+        {panel === "history" && (
+          <VersionsPanel
+            cvId={cv.id}
             savedAt={savedAt}
-            onClose={() => setPanelOpen(false)}
             onRestore={restore}
-            versionsRef={versionsRef}
+            onClose={() => setPanel(null)}
           />
         )}
       </Box>
