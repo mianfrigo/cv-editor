@@ -1,14 +1,77 @@
 import type { DatedItem, Section } from "@cv/schema";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutline from "@mui/icons-material/DeleteOutlineOutlined";
-import { Box, Button, IconButton, Paper, Slider, Stack, TextField, Tooltip } from "@mui/material";
+import {
+  Alert,
+  Avatar,
+  Box,
+  Button,
+  IconButton,
+  Paper,
+  Slider,
+  Stack,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@mui/material";
+import { useState } from "react";
 import { Group } from "../ui.tsx";
 import { AiAssist } from "./AiAssist.tsx";
+import { photoFromFile } from "./photo.ts";
 import { RichText } from "./RichText.tsx";
 import { htmlToText, textToHtml } from "./text.ts";
 import type { EditSection } from "./types.ts";
 
 const newId = () => crypto.randomUUID().slice(0, 8);
+
+/** Picks, crops and removes the profile photo. The photo is optional and printed by some templates. */
+function PhotoField(props: { photo?: string; onChange: (photo: string | undefined) => void }) {
+  const [error, setError] = useState("");
+  return (
+    <Box>
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+        <Avatar src={props.photo} alt="" sx={{ width: 56, height: 56, bgcolor: "action.hover" }} />
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography sx={{ fontWeight: 700 }}>Photo</Typography>
+          <Typography variant="caption" color="text.secondary">
+            Optional. JPEG, PNG or WebP.
+          </Typography>
+          <Stack direction="row" spacing={1} sx={{ mt: 0.75 }}>
+            <Button component="label" size="small" variant="outlined">
+              {props.photo ? "Replace" : "Upload"}
+              <input
+                hidden
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  try {
+                    setError("");
+                    props.onChange(await photoFromFile(file));
+                  } catch (err) {
+                    setError((err as Error).message);
+                  }
+                }}
+              />
+            </Button>
+            {props.photo && (
+              <Button size="small" onClick={() => props.onChange(undefined)}>
+                Remove
+              </Button>
+            )}
+          </Stack>
+        </Box>
+      </Stack>
+      {error && (
+        <Alert severity="error" sx={{ mt: 1 }}>
+          {error}
+        </Alert>
+      )}
+    </Box>
+  );
+}
 
 /** Content fields (and the AI help that fits the section) for the selected section. */
 export function SectionForm(props: {
@@ -37,6 +100,15 @@ export function SectionForm(props: {
       return (
         <Group title="Content">
           <Stack spacing={1.75}>
+            <PhotoField
+              photo={s.photo}
+              onChange={(photo) =>
+                editSection(id, "profile", (p) => {
+                  if (photo) p.photo = photo;
+                  else delete p.photo;
+                })
+              }
+            />
             {(
               [
                 ["fullName", "Full name"],

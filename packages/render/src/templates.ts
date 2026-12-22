@@ -17,7 +17,7 @@ export type Template = {
   /** One line shown in the template picker. */
   description: string;
   columns: "single" | "split" | "banner";
-  skills: "dots" | "bars" | "tags";
+  skills: "dots" | "bars" | "tags" | "rings";
   defaults: StyleTokens;
   css: string;
 };
@@ -88,6 +88,7 @@ section:not(.profile) > :not(h2) { grid-column: 2; }
 .page { padding: 17mm 19mm; }
 .profile { text-align: center; padding-bottom: 5mm; margin-bottom: 7mm; border-bottom: 3px double var(--accent); }
 .profile h1 { font-size: 27pt; font-weight: 400; letter-spacing: .07em; text-transform: uppercase; }
+.profile .photo { margin: 0 auto 10px; }
 .profile .headline { font-style: italic; font-size: 13pt; margin-top: 6px; }
 .profile .contact { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 9px; }
 .profile .contact li + li::before { content: "·"; margin: 0 .8em; color: var(--accent); }
@@ -117,7 +118,9 @@ h2 { color: var(--text); font-size: 10pt; letter-spacing: .2em; padding-bottom: 
 .cols { display: grid; grid-template-columns: 1fr 62mm; flex: 1; }
 .main { padding: 10mm 10mm 14mm 16mm; }
 .side { padding: 10mm 14mm 14mm 8mm; background: color-mix(in srgb, var(--accent) 6%, var(--background)); }
-h2 { padding-bottom: 4px; border-bottom: 2px solid var(--accent); margin-bottom: 8px; }`,
+h2 { padding-bottom: 4px; border-bottom: 2px solid var(--accent); margin-bottom: 8px; }
+.banner .contact a { color: inherit; }
+`,
   },
 
   // Meridian: a solid sidebar in the accent colour carries name, contact and skills.
@@ -139,7 +142,9 @@ h2 { padding-bottom: 4px; border-bottom: 2px solid var(--accent); margin-bottom:
 .side h2 { color: var(--on-accent); padding-bottom: 4px; border-bottom: 1px solid color-mix(in srgb, var(--on-accent) 35%, transparent); }
 .side .bar { background: color-mix(in srgb, var(--on-accent) 25%, transparent); }
 .side .bar i { background: var(--on-accent); }
-.main { padding: 16mm 13mm 16mm 12mm; }`,
+.main { padding: 16mm 13mm 16mm 12mm; }
+.side .contact a { color: inherit; }
+`,
   },
 
   // Thread: a vertical line ties the entries of each section together, like a career path.
@@ -187,8 +192,9 @@ section:not(.profile) .item { position: relative; padding-left: 7mm; margin-bott
 .banner .profile { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr auto;
   column-gap: 16px; align-items: end; }
 .banner h1 { font-size: 24pt; letter-spacing: -.015em; }
+.banner .photo { grid-column: 1; width: 20mm; height: 20mm; }
 .banner .headline { grid-column: 1; margin-top: 2px; }
-.banner .contact { grid-column: 2; grid-row: 1 / span 2; text-align: right; margin: 0; }
+.banner .contact { grid-column: 2; grid-row: 1 / span 3; text-align: right; margin: 0; }
 .cols { display: grid; grid-template-columns: 1fr 54mm; flex: 1; }
 .main { padding: 6mm 8mm 12mm 15mm; }
 .side { padding: 6mm 12mm 12mm 7mm; border-left: 1px solid ${hair}; }
@@ -197,6 +203,411 @@ h2 { font-size: 8.5pt; margin-bottom: 4px; }
 .item { margin-bottom: 7px; }
 .skills { display: flex; flex-wrap: wrap; gap: 3px 4px; }
 .skills li { margin: 0; background: color-mix(in srgb, var(--accent) 9%, transparent); border-radius: 3px; padding: 1px 7px; font-size: 9pt; }`,
+  },
+
+  // ---- Layout-led set. Each follows a common résumé layout (where the photo, name, contact and
+  // columns sit) with its own palette and type. All of them read cleanly with no photo. ----
+
+  // Nightfall: dark full-height sidebar with a ringed photo; name, contact and a timeline on the right.
+  {
+    id: "nightfall",
+    name: "Nightfall",
+    description: "Dark sidebar with a ringed photo, name on top, timeline of roles.",
+    columns: "split",
+    skills: "bars",
+    defaults: {
+      accent: "#f2c200",
+      secondary: "#1c2e39",
+      link: "#b98a00",
+      text: "#222831",
+      background: "#ffffff",
+      font: "'Open Sans', 'Segoe UI', Arial, sans-serif",
+    },
+    css: `
+.page { display: grid; grid-template-columns: 72mm 1fr; align-content: start; padding: 0;
+  background: linear-gradient(to right, var(--secondary) 0 72mm, var(--background) 72mm); }
+.page::before { content: ""; grid-column: 1; grid-row: 1 / span 2; }
+.side, .side .profile { display: contents; }
+.photo { grid-column: 1; grid-row: 1 / span 2; width: 40mm; height: 40mm; margin: 12mm auto 6mm; border: 3px solid var(--accent); }
+h1 { grid-column: 2; grid-row: 1; align-self: end; margin: 10mm 66mm 0 12mm; font-size: 24pt; font-weight: 500; letter-spacing: -.01em; }
+.headline { grid-column: 2; grid-row: 2; align-self: start; margin: 3px 12mm 0; font-size: 9.5pt; opacity: .7; }
+.contact { grid-column: 2; grid-row: 1; align-self: end; justify-self: end; margin: 10mm 12mm 0 0; max-width: 54mm; text-align: right; font-size: 8pt; overflow-wrap: anywhere; }
+.side > section:not(.profile) { grid-column: 1; align-self: start; padding: 0 8mm; margin: 0 0 7mm; color: var(--background); }
+.side > section:first-of-type { margin-top: 0; }
+.side h2 { color: var(--background); }
+.side h2::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; background: var(--accent); }
+.main { grid-column: 2; grid-row: 3 / span 40; align-self: start; padding: 8mm 12mm 14mm; }
+.main h2 { color: var(--text); font-weight: 800; }
+.main h2::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border: 1.5px solid var(--accent); }
+.main .item { position: relative; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.main .item::before { content: ""; position: absolute; left: -5px; top: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.item-head { flex-direction: column-reverse; align-items: flex-start; gap: 0; font-size: 12pt; font-weight: 500; }
+.dates { font-size: 7.5pt; }
+.skills.bars li { display: block; margin-bottom: 9px; font-size: 9pt; }
+.bar { width: 100%; height: 3px; margin-top: 4px; border-radius: 0; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--background) 28%, transparent) 0 6px, transparent 6px 9px); }
+.bar i { border-radius: 0; background: repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 9px); }
+.dates { color: color-mix(in srgb, var(--text) 62%, var(--background)); }
+`,
+  },
+
+  // Blush: centred photo and a big serif title over a rule; copy on the left, contact and bars on the right.
+  {
+    id: "blush",
+    name: "Blush",
+    description: "Centred photo and serif title, contact and skill bars in a right column.",
+    columns: "split",
+    skills: "bars",
+    defaults: {
+      accent: "#f4a98a",
+      secondary: "#fbe3d8",
+      link: "#1d6fb8",
+      text: "#222222",
+      background: "#ffffff",
+      font: "'Open Sans', 'Segoe UI', Arial, sans-serif",
+      headerFont: "'Source Serif 4', Georgia, serif",
+    },
+    css: `
+.page { display: grid; grid-template-columns: 1fr 58mm; column-gap: 10mm; align-content: start; padding: 0 16mm 16mm; }
+.side, .side .profile { display: contents; }
+.photo { grid-column: 1 / -1; grid-row: 1; justify-self: center; width: 30mm; height: 30mm; margin: 12mm 0 5mm; }
+.headline { grid-column: 1 / -1; grid-row: 2; margin: 0; text-align: center; font-family: var(--header-font); font-weight: 400; font-size: 25pt; line-height: 1.1; text-transform: uppercase; }
+h1 { grid-column: 1 / -1; grid-row: 3; margin: 8px 0 8mm; padding-bottom: 7mm; text-align: center; font-size: 8.5pt; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); border-bottom: 1px solid ${hair}; }
+.contact { grid-column: 2; grid-row: 4; align-self: start; margin: 0 0 8mm; font-size: 8.5pt; overflow-wrap: anywhere; }
+.contact li { margin-bottom: 4px; }
+.side > section:not(.profile) { grid-column: 2; align-self: start; }
+.main { grid-column: 1; grid-row: 4 / span 40; align-self: start; }
+h2 { color: var(--text); font-size: 9pt; font-weight: 700; letter-spacing: .06em; }
+.skills.bars li { display: block; margin-bottom: 10px; font-size: 9pt; }
+.bar { width: 100%; height: 7px; margin-top: 4px; border-radius: 99px; background: var(--secondary); }
+.bar i { border-radius: 99px; }
+.dates { color: color-mix(in srgb, var(--text) 62%, var(--background)); }
+`,
+  },
+
+  // Sunrise: photo and big serif name centred over a colour band that carries the headline and contact;
+  // a narrow column on the left, the work history on the right.
+  {
+    id: "sunrise",
+    name: "Sunrise",
+    description: "Centred photo and serif name over a colour band, narrow left column.",
+    columns: "banner",
+    skills: "bars",
+    defaults: {
+      accent: "#f7d02f",
+      secondary: "#6b6b6b",
+      link: "#1a1a1a",
+      text: "#1a1a1a",
+      background: "#ffffff",
+      font: "'Open Sans', 'Segoe UI', Arial, sans-serif",
+      headerFont: "'Playfair Display', Georgia, serif",
+    },
+    css: `
+.page { padding: 0; display: flex; flex-direction: column; }
+.banner { text-align: center; padding: 12mm 16mm 9mm; background: linear-gradient(var(--background) 0 20mm, var(--accent) 20mm); }
+.banner:has(.photo) { background: linear-gradient(var(--background) 0 47mm, var(--accent) 47mm); }
+.banner .profile { border: 0; margin: 0; padding: 0; }
+.banner .photo { width: 26mm; height: 26mm; margin: 0 auto 3mm; }
+.banner h1 { font: 500 30pt/1.1 var(--header-font); letter-spacing: -.01em; }
+.banner .headline { margin-top: 11px; font-size: 9.5pt; font-weight: 700; color: var(--on-accent); }
+.banner .contact { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin-top: 5px; font-size: 8.5pt; color: var(--on-accent); }
+.cols { display: grid; grid-template-columns: 62mm 1fr; flex: 1; }
+.side { order: -1; padding: 9mm 6mm 14mm 16mm; }
+.main { padding: 9mm 16mm 14mm 8mm; }
+h2 { color: var(--text); font-size: 8pt; font-weight: 700; letter-spacing: .2em; }
+.item-head { flex-direction: column-reverse; align-items: flex-start; gap: 0; font: 600 11pt var(--header-font); }
+.dates { font: 400 7.5pt var(--font); }
+.org { font-style: normal; }
+.skills.bars li { display: block; margin-bottom: 8px; font-size: 9pt; }
+.bar { width: 100%; height: 2px; margin-top: 3px; border-radius: 0; }
+.bar i { border-radius: 0; }
+.banner .contact a { color: inherit; }
+`,
+  },
+
+  // Tide: curved colour band with a photo straddling its edge, then work history and a rings-style sidebar.
+  {
+    id: "tide",
+    name: "Tide",
+    description: "Curved colour band, photo on its edge, serif headings, skill rings.",
+    columns: "banner",
+    skills: "rings",
+    defaults: {
+      accent: "#2b7bb9",
+      secondary: "#173247",
+      link: "#2b7bb9",
+      text: "#222831",
+      background: "#ffffff",
+      font: "'Open Sans', 'Segoe UI', Arial, sans-serif",
+      headerFont: "Merriweather, Georgia, serif",
+    },
+    css: `
+.page { padding: 0; display: flex; flex-direction: column; }
+.banner { position: relative; text-align: center; padding: 11mm 16mm 6mm; }
+.banner:has(.photo) { padding-top: 17mm; }
+.banner::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 14mm; background: var(--secondary); border-radius: 0 0 50% 50% / 0 0 8mm 8mm; }
+.banner:has(.photo)::before { height: 34mm; border-radius: 0 0 50% 50% / 0 0 12mm 12mm; }
+.banner > * { position: relative; }
+.banner .profile { border: 0; margin: 0; padding: 0; }
+.banner .photo { width: 32mm; height: 32mm; margin: 0 auto 4mm; border: 4px solid var(--background); }
+.banner h1 { margin-top: 10mm; font: 600 24pt/1.1 var(--header-font); color: var(--accent); }
+.banner:has(.photo) h1 { margin-top: 0; }
+.banner .headline { margin-top: 3px; font-size: 10.5pt; }
+.banner .contact { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin-top: 6px; font-size: 8.5pt; }
+.cols { display: grid; grid-template-columns: 1fr 64mm; flex: 1; }
+.main { padding: 8mm 8mm 14mm 16mm; }
+.side { padding: 8mm 16mm 14mm 4mm; }
+h2 { color: var(--accent); font: 600 12.5pt var(--header-font); text-transform: none; letter-spacing: 0; }
+.item-head { flex-direction: column-reverse; align-items: flex-start; gap: 0; font: 600 10.5pt var(--header-font); }
+.dates { font: 400 7.5pt var(--font); }
+.org { color: var(--accent); font-style: normal; font-weight: 600; }
+.skills.rings li { justify-content: flex-start; align-items: center; gap: 9px; font-size: 9pt; }
+.ring { flex: none; display: grid; place-items: center; width: 9mm; height: 9mm; border: 2px solid var(--accent); border-radius: 50%; font-size: 8pt; font-weight: 700; color: var(--accent); }
+.dates { color: color-mix(in srgb, var(--text) 62%, var(--background)); }
+`,
+  },
+
+  // Heather: the left column opens with a colour block holding a hexagon photo, name and contact; the
+  // work history sits on a tinted panel to the right.
+  {
+    id: "heather",
+    name: "Heather",
+    description: "Colour block with hexagon photo and contact, work history on a tinted panel.",
+    columns: "split",
+    skills: "bars",
+    defaults: {
+      accent: "#6f6c8a",
+      secondary: "#f1f1f5",
+      link: "#6f6c8a",
+      text: "#2a2a35",
+      background: "#ffffff",
+      font: "'Open Sans', 'Segoe UI', Arial, sans-serif",
+    },
+    css: `
+.page { display: grid; grid-template-columns: 78mm 1fr; padding: 0; }
+.side { padding: 0 0 12mm; }
+.side .profile { margin: 0 0 8mm; padding: 12mm 8mm 9mm; text-align: center; background: var(--accent); color: var(--on-accent); }
+.side .photo { width: 38mm; height: 42mm; margin: 0 auto 9px; border-radius: 0; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.side h1 { font-size: 19pt; font-weight: 600; }
+.side .headline { margin-top: 4px; font-size: 9.5pt; opacity: .8; }
+.side .contact { margin-top: 10px; font-size: 8.5pt; overflow-wrap: anywhere; }
+.side > section:not(.profile) { padding: 0 9mm; }
+.main { padding: 12mm 10mm 14mm; background: var(--secondary); }
+h2 { color: var(--text); font-size: 10pt; font-weight: 700; text-transform: none; letter-spacing: 0; }
+h2::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border: 1.5px solid var(--text); }
+.dates { font-size: 8pt; }
+.skills.bars li { display: block; margin-bottom: 8px; font-size: 9pt; }
+.bar { width: 100%; margin-top: 3px; }
+.dates { color: color-mix(in srgb, var(--text) 62%, var(--background)); }
+.side .profile a { color: inherit; }
+`,
+  },
+
+  // Garnet: a colour bar across the top, a square photo flush in the left column, name and contact right.
+  {
+    id: "garnet",
+    name: "Garnet",
+    description: "Top colour bar, flush square photo, filled heading bars.",
+    columns: "split",
+    skills: "bars",
+    defaults: {
+      accent: "#b30000",
+      secondary: "#666666",
+      link: "#b30000",
+      text: "#222222",
+      background: "#ffffff",
+      font: "Roboto, 'Segoe UI', Arial, sans-serif",
+    },
+    css: `
+.page { display: grid; grid-template-columns: 72mm 1fr; align-content: start; padding: 0; border-top: 8mm solid var(--accent); }
+.page::before { content: ""; grid-column: 1; grid-row: 1 / span 3; }
+.side, .side .profile { display: contents; }
+.photo { grid-column: 1; grid-row: 1 / span 3; width: 100%; height: 78mm; margin: 0; border-radius: 0; }
+h1 { grid-column: 2; grid-row: 1; align-self: end; margin: 8mm 12mm 0 10mm; font-size: 26pt; font-weight: 700; letter-spacing: -.01em; color: var(--accent); }
+.headline { grid-column: 2; grid-row: 2; margin: 4px 12mm 0 10mm; font-size: 11pt; }
+.contact { grid-column: 2; grid-row: 3; align-self: start; display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 8px 12mm 0 10mm; padding-bottom: 5mm; font-size: 8.5pt; border-bottom: 1px solid ${hair}; }
+.side > section:not(.profile) { grid-column: 1; align-self: start; padding: 6mm 5mm 0; margin: 0; }
+.main { grid-column: 2; grid-row: 4 / span 40; align-self: start; padding: 6mm 12mm 14mm 10mm; }
+h2 { margin-bottom: 8px; padding: 2px 3mm; background: var(--accent); color: var(--on-accent); font-size: 9.5pt; font-weight: 700; text-transform: none; letter-spacing: 0; }
+.dates { color: var(--accent); font-weight: 700; opacity: 1; }
+.skills.bars li { display: block; margin-bottom: 8px; font-size: 9pt; }
+.bar { width: 100%; margin-top: 3px; }`,
+  },
+
+  // Dune: one solid full-height left column with name, contact and dashed skill bars; the main column is plain.
+  {
+    id: "dune",
+    name: "Dune",
+    description: "Solid left column holding name, contact and skills. Plain right column.",
+    columns: "split",
+    skills: "bars",
+    defaults: {
+      accent: "#c2a35b",
+      secondary: "#7a7a7a",
+      link: "#7a7a7a",
+      text: "#2b2b2b",
+      background: "#ffffff",
+      font: "'Open Sans', 'Segoe UI', Arial, sans-serif",
+    },
+    css: `
+.page { display: grid; grid-template-columns: 70mm 1fr; padding: 0; }
+.side { padding: 14mm 8mm; background: var(--accent); color: var(--on-accent); }
+.side .profile { border: 0; margin-bottom: 8mm; padding: 0; }
+.side .photo { width: 34mm; height: 34mm; margin-bottom: 12px; }
+.side h1 { font-size: 22pt; font-weight: 500; letter-spacing: -.01em; }
+.side .headline { margin-top: 4px; font-size: 10pt; opacity: .8; }
+.side .contact { margin-top: 12px; font-size: 8.5pt; overflow-wrap: anywhere; }
+.side h2 { color: var(--on-accent); font-size: 12pt; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.main { padding: 14mm 12mm; }
+.main h2 { color: var(--text); padding-bottom: 4px; font-weight: 700; border-bottom: 1px solid ${hair}; }
+.item-head { flex-direction: column-reverse; align-items: flex-start; gap: 0; }
+.dates { font-size: 8pt; font-style: italic; }
+.skills.bars li { display: block; margin-bottom: 9px; font-size: 9pt; }
+.bar { width: 100%; height: 3px; margin-top: 4px; border-radius: 0; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--on-accent) 30%, transparent) 0 6px, transparent 6px 9px); }
+.bar i { border-radius: 0; background: repeating-linear-gradient(90deg, var(--on-accent) 0 6px, transparent 6px 9px); }
+.side .contact a { color: inherit; }
+`,
+  },
+
+  // Lagoon: solid left column with a flush photo on top; name and contact to the photo's right.
+  {
+    id: "lagoon",
+    name: "Lagoon",
+    description: "Solid left column with flush photo on top, name beside it.",
+    columns: "split",
+    skills: "bars",
+    defaults: {
+      accent: "#0c7d84",
+      secondary: "#5f6b6d",
+      link: "#0c7d84",
+      text: "#20292b",
+      background: "#ffffff",
+      font: "Roboto, 'Segoe UI', Arial, sans-serif",
+    },
+    css: `
+.page { display: grid; grid-template-columns: 72mm 1fr; align-content: start; padding: 0; border-top: 4mm solid var(--accent);
+  background: linear-gradient(to right, var(--accent) 0 72mm, var(--background) 72mm); }
+.page::before { content: ""; grid-column: 1; grid-row: 1 / span 3; }
+.side, .side .profile { display: contents; }
+.photo { grid-column: 1; grid-row: 1 / span 3; width: 100%; height: 64mm; margin: 0; border-radius: 0; }
+h1 { grid-column: 2; grid-row: 1; align-self: end; margin: 10mm 12mm 0 10mm; font-size: 26pt; font-weight: 500; color: var(--accent); }
+.headline { grid-column: 2; grid-row: 2; margin: 3px 12mm 0 10mm; font-size: 11pt; font-weight: 700; color: var(--accent); }
+.contact { grid-column: 2; grid-row: 3; align-self: start; display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 8px 12mm 0 10mm; font-size: 8.5pt; }
+.side > section:not(.profile) { grid-column: 1; align-self: start; padding: 6mm 8mm 0; margin: 0; color: var(--on-accent); }
+.side h2 { color: var(--on-accent); font-size: 10.5pt; font-weight: 700; text-transform: none; letter-spacing: 0; }
+.main { grid-column: 2; grid-row: 4 / span 40; align-self: start; padding: 4mm 12mm 14mm 10mm; }
+.main h2 { color: var(--accent); font-size: 11pt; font-weight: 700; text-transform: none; letter-spacing: 0; }
+.main .dates { color: var(--accent); font-weight: 600; opacity: 1; }
+.skills.bars li { display: block; margin-bottom: 9px; font-size: 9pt; }
+.bar { width: 100%; height: 3px; margin-top: 4px; border-radius: 0; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--on-accent) 30%, transparent) 0 6px, transparent 6px 9px); }
+.bar i { border-radius: 0; background: repeating-linear-gradient(90deg, var(--on-accent) 0 6px, transparent 6px 9px); }`,
+  },
+
+  // Sapphire: a short colour block and a light, large name across the top; the photo sits above a solid
+  // colour column that carries contact and skills.
+  {
+    id: "sapphire",
+    name: "Sapphire",
+    description: "Light oversized name on top, photo over a solid colour column.",
+    columns: "split",
+    skills: "bars",
+    defaults: {
+      accent: "#0b57c4",
+      secondary: "#6b7280",
+      link: "#0b57c4",
+      text: "#222831",
+      background: "#ffffff",
+      font: "'Open Sans', 'Segoe UI', Arial, sans-serif",
+    },
+    css: `
+.page { display: grid; grid-template-columns: 72mm 1fr; align-content: start; padding: 0;
+  background: linear-gradient(to right, var(--accent) 0 72mm, var(--background) 72mm); }
+.page::before { content: ""; grid-column: 1; grid-row: 3; }
+.side, .side .profile { display: contents; }
+h1 { grid-column: 1 / -1; grid-row: 1; margin: 0; padding: 16mm 12mm 0 8mm; font-size: 28pt; font-weight: 300; letter-spacing: -.01em;
+  background: linear-gradient(var(--accent), var(--accent)) left top / 72mm 7mm no-repeat, var(--background); }
+.headline { grid-column: 1 / -1; grid-row: 2; margin: 0; padding: 4px 12mm 7mm 8mm; font-size: 12pt; color: var(--accent); background: var(--background); }
+.photo { grid-column: 1; grid-row: 3; width: 100%; height: 70mm; margin: 0; border-radius: 0; }
+.contact { grid-column: 1; grid-row: 4; padding: 6mm 8mm 0; margin: 0; font-size: 8.5pt; color: var(--on-accent); overflow-wrap: anywhere; }
+.side > section:not(.profile) { grid-column: 1; align-self: start; padding: 6mm 8mm 0; margin: 0; color: var(--on-accent); }
+.side h2 { color: var(--on-accent); font-size: 11pt; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.main { grid-column: 2; grid-row: 3 / span 40; align-self: start; padding: 8mm 12mm 14mm 10mm; }
+.main h2 { color: var(--text); font-size: 12.5pt; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.skills.bars li { display: block; margin-bottom: 8px; font-size: 9pt; }
+.bar { width: 100%; height: 3px; margin-top: 3px; background: color-mix(in srgb, var(--on-accent) 30%, transparent); }
+.bar i { background: var(--on-accent); }
+.contact a { color: inherit; }
+`,
+  },
+
+  // Marigold: centred header (photo, big light title, name, one contact line), light headings over rules,
+  // thin skill bars.
+  {
+    id: "marigold",
+    name: "Marigold",
+    description: "Centred header with a big light title, thin ruled headings.",
+    columns: "banner",
+    skills: "bars",
+    defaults: {
+      accent: "#f26522",
+      secondary: "#8c8c8c",
+      link: "#1f6fd1",
+      text: "#333333",
+      background: "#ffffff",
+      font: "'Open Sans', 'Segoe UI', Arial, sans-serif",
+    },
+    css: `
+.page { padding: 0; display: flex; flex-direction: column; }
+.banner { padding: 12mm 16mm 4mm; text-align: center; }
+.banner .profile { border: 0; margin: 0; padding: 0; }
+.banner .photo { width: 26mm; height: 26mm; margin: 0 auto 4mm; }
+.banner .headline { margin: 0; font-size: 25pt; font-weight: 300; color: var(--secondary); }
+.banner h1 { order: 2; margin-top: 3px; font-size: 13pt; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--accent); }
+.banner .profile { display: flex; flex-direction: column; align-items: center; }
+.banner .headline { order: 1; }
+.banner .contact { order: 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; margin-top: 6px; font-size: 8.5pt; }
+.cols { display: grid; grid-template-columns: 1fr 64mm; column-gap: 10mm; padding: 4mm 16mm 14mm; flex: 1; }
+h2 { padding-bottom: 3px; margin-bottom: 9px; color: var(--secondary); font-size: 12pt; font-weight: 400; text-transform: none; letter-spacing: 0; border-bottom: 1px solid ${hair}; }
+.dates { color: var(--accent); font-weight: 700; opacity: 1; font-size: 8.5pt; }
+.org { color: var(--accent); font-style: normal; font-weight: 600; }
+.skills.bars li { display: block; margin-bottom: 9px; font-size: 9pt; }
+.bar { width: 100%; height: 3px; margin-top: 3px; background: color-mix(in srgb, var(--accent) 22%, transparent); }`,
+  },
+
+  // Cedar: a centred, unfilled sidebar (photo, spaced name, dashes, contact, thick skill bars); work on the right.
+  {
+    id: "cedar",
+    name: "Cedar",
+    description: "Centred sidebar with dividers and heavy skill bars, clean work column.",
+    columns: "split",
+    skills: "bars",
+    defaults: {
+      accent: "#111111",
+      secondary: "#d9d9d9",
+      link: "#111111",
+      text: "#1a1a1a",
+      background: "#ffffff",
+      font: "'Open Sans', 'Segoe UI', Arial, sans-serif",
+      headerFont: "Montserrat, 'Segoe UI', Arial, sans-serif",
+    },
+    css: `
+.page { display: grid; grid-template-columns: 62mm 1fr; padding: 0; }
+.side { padding: 14mm 8mm; text-align: center; }
+.side .profile { border: 0; padding: 0; margin-bottom: 8mm; }
+.side .photo { width: 32mm; height: 32mm; margin: 0 auto 10px; }
+.side h1 { font-size: 13pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.side h1::after, .side .headline::after { content: ""; display: block; width: 9mm; height: 2px; margin: 9px auto; background: var(--accent); }
+.side .headline { font-size: 8.5pt; letter-spacing: .08em; text-transform: uppercase; }
+.side .contact { font-size: 8.5pt; overflow-wrap: anywhere; }
+.side .contact li { margin-bottom: 3px; }
+.side h2 { color: var(--text); font-weight: 700; }
+.skills.bars li { display: block; margin-bottom: 9px; font-size: 9pt; }
+.bar { width: 100%; height: 5px; margin-top: 4px; border-radius: 0; background: var(--secondary); }
+.bar i { border-radius: 0; }
+.main { padding: 14mm 14mm 14mm 6mm; }
+.main h2 { padding-bottom: 4px; color: var(--text); font-size: 10pt; font-weight: 700; letter-spacing: .12em; border-bottom: 1px solid ${hair}; }
+.dates { opacity: 1; font-weight: 600; font-size: 8.5pt; }
+.dates { color: color-mix(in srgb, var(--text) 62%, var(--background)); }
+`,
   },
 ];
 

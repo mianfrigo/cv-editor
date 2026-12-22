@@ -1,7 +1,9 @@
-import type { CvDoc, Section, SkillItem } from "@cv/schema";
+import { type CvDoc, PHOTO_PATTERN, type Section, type SkillItem } from "@cv/schema";
 
+import { fontLinks } from "./fonts.ts";
 import { getTemplate, type Template, templates } from "./templates.ts";
 
+export { type CvFont, FONTS } from "./fonts.ts";
 export { getTemplate, type Template, templates };
 
 const base = `
@@ -11,30 +13,64 @@ html, body { margin: 0; }
 body { font-family: var(--font); color: var(--text); background: var(--background);
   font-size: var(--size); line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page { width: 210mm; min-height: 297mm; padding: 16mm; }
-h1 { font-size: 22pt; margin: 0; line-height: 1.1; }
-h2 { font-size: 10pt; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); margin: 0 0 6px; }
+h1 { font-family: var(--header-font); font-size: 22pt; margin: 0; line-height: 1.1; }
+h2 { font-family: var(--header-font); font-size: 10pt; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); margin: 0 0 6px; }
 section { margin-bottom: 16px; break-inside: avoid; }
 .headline { font-size: 12pt; margin-top: 4px; }
 .contact { list-style: none; padding: 0; margin: 8px 0 0; font-size: 9.5pt; }
 .item { margin-bottom: 10px; }
 .item-head { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
-.dates { font-weight: 400; white-space: nowrap; opacity: .75; }
+.dates { font-weight: 400; white-space: nowrap; color: var(--secondary); }
 .org { font-style: italic; }
 .rich p { margin: 4px 0; } .rich ul { margin: 4px 0; padding-left: 18px; }
 .skills { list-style: none; padding: 0; margin: 0; }
-.skills li { display: flex; justify-content: space-between; margin-bottom: 4px; }
-.dots { color: var(--accent); letter-spacing: 2px; }
+.skills li { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.photo { display: block; width: 28mm; height: 28mm; border-radius: 50%; object-fit: cover; margin-bottom: 8px; }
+.dots { color: var(--accent); letter-spacing: 1px; white-space: nowrap; flex: none; }
 .skills.bars li { align-items: center; gap: 10px; }
 .bar { display: block; flex: none; width: 38%; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 14%, transparent); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
-a { color: inherit; }
+a { text-decoration: none; }
+.contact a { color: var(--link); }
 `;
+
+/** Every style token as a concrete value: the document's choice, else the template's default, else derived. */
+export function resolveStyle(doc: Pick<CvDoc, "template" | "style">) {
+  const t = getTemplate(doc.template);
+  const s = { ...t.defaults, ...doc.style };
+  return {
+    accent: s.accent,
+    text: s.text,
+    background: s.background,
+    font: s.font,
+    headerFont: s.headerFont ?? s.font,
+    secondary: s.secondary ?? mix(s.text, s.background, 0.62),
+    link: s.link ?? s.accent,
+    fontSize: s.fontSize ?? 14,
+    pageNumbers: s.pageNumbers ?? false,
+  };
+}
+
+/** `a` blended over `b`, as a hex colour. `t` is the share of `a`. */
+function mix(a: string, b: string, t: number): string {
+  const ch = (hex: string, i: number) => Number.parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+  return `#${[0, 1, 2]
+    .map((i) =>
+      Math.round(ch(a, i) * t + ch(b, i) * (1 - t))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
 
 /** Render a CV to a complete HTML document. Used by the browser preview and the PDF. */
 export function renderCv(doc: CvDoc, title = "CV"): string {
   const t = getTemplate(doc.template);
   const style = { ...t.defaults, ...doc.style };
-  const vars = `:root{--accent:${style.accent};--text:${style.text};--background:${style.background};--font:${style.font};--size:${style.fontSize ?? 14}px;--on-accent:${onAccent(style.accent)};}`;
+  const secondary = style.secondary ?? "color-mix(in srgb, var(--text) 62%, var(--background))";
+  const vars = `:root{--accent:${style.accent};--text:${style.text};--background:${style.background};--font:${style.font};--header-font:${style.headerFont ?? style.font};--secondary:${secondary};--link:${style.link ?? "var(--accent)"};--size:${style.fontSize ?? 14}px;--on-accent:${onAccent(style.accent)};}`;
+  const numbers = style.pageNumbers ? pageNumbers(secondary, style.font) : "";
+  const links = fontLinks([style.font, style.headerFont ?? style.font]);
   const list = (keys: string[]) =>
     keys.map((k) => (doc.sections[k] ? tag(k, renderSection(doc.sections[k], t)) : "")).join("");
 
@@ -54,7 +90,7 @@ export function renderCv(doc: CvDoc, title = "CV"): string {
     ]);
   }
 
-  return `<!doctype html><html lang="${doc.language ?? "en"}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${vars}${base}${t.css}</style></head><body><div class="page">${body}</div></body></html>`;
+  return `<!doctype html><html lang="${doc.language ?? "en"}"><head><meta charset="utf-8"><title>${esc(title)}</title>${links}<style>${vars}${base}${t.css}${numbers}</style></head><body><div class="page">${body}</div></body></html>`;
 }
 
 /** Marks a section with its key so the editor can highlight the one being edited. */
@@ -66,7 +102,10 @@ function renderSection(s: Section, t: Template): string {
   switch (s.type) {
     case "profile": {
       const contact = [s.email, s.phone, s.location, ...s.links].filter(Boolean);
-      return `<section class="profile"><h1>${esc(s.fullName)}</h1><div class="headline">${esc(s.headline)}</div><ul class="contact">${contact.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></section>`;
+      // Decorative: the name next to it already says who this is, so ATS and screen readers skip it.
+      const photo =
+        s.photo && PHOTO_PATTERN.test(s.photo) ? `<img class="photo" src="${s.photo}" alt="">` : "";
+      return `<section class="profile">${photo}<h1>${esc(s.fullName)}</h1><div class="headline">${esc(s.headline)}</div><ul class="contact">${contact.map((c) => `<li>${contactItem(c)}</li>`).join("")}</ul></section>`;
     }
     case "text":
       return `<section><h2>${esc(s.label)}</h2><div class="rich">${s.html}</div></section>`;
@@ -86,6 +125,23 @@ function renderSection(s: Section, t: Template): string {
   }
 }
 
+/** Emails and web addresses become links (styled by the Link colour); anything else stays text. */
+function contactItem(c: string): string {
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) return `<a href="mailto:${esc(c)}">${esc(c)}</a>`;
+  if (/^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(c))
+    return `<a href="${/^https?:/i.test(c) ? "" : "https://"}${esc(c)}">${esc(c)}</a>`;
+  return esc(c);
+}
+
+/** Printed pages get a number in a strip under the content; the preview shows a "1" on the sheet. */
+function pageNumbers(color: string, font: string): string {
+  return `
+@page { margin: 0 0 10mm; @bottom-center { content: counter(page); font: 8pt ${font}; color: ${color}; } }
+html { background: var(--background); }
+@media print { .page { min-height: 287mm; } }
+@media screen { .page { position: relative; } .page::after { content: "1"; position: absolute; left: 0; right: 0; bottom: 4mm; text-align: center; font-size: 8pt; color: ${color}; } }`;
+}
+
 function esc(s: string): string {
   return s.replace(
     /[&<>"']/g,
@@ -96,6 +152,8 @@ function esc(s: string): string {
 function skill(i: SkillItem, mode: Template["skills"]): string {
   const name = esc(i.name);
   if (mode === "tags") return `<li>${name}</li>`;
+  if (mode === "rings")
+    return `<li><span class="ring" role="img" aria-label="${i.level} of 5">${i.level}</span><span>${name}</span></li>`;
   if (mode === "bars")
     return `<li><span>${name}</span><span class="bar" role="img" aria-label="${i.level} of 5"><i style="width:${i.level * 20}%"></i></span></li>`;
   return `<li><span>${name}</span><span class="dots" aria-label="${i.level} of 5">${"●".repeat(i.level)}${"○".repeat(5 - i.level)}</span></li>`;

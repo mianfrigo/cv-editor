@@ -29,7 +29,7 @@ import { api, type Cv } from "../api.ts";
 import { tokens } from "../theme.ts";
 import { dotted, Loading, PageFrame, ToolButton, UserMenu, Window } from "../ui.tsx";
 import { Inspector } from "./Inspector.tsx";
-import { SectionRail } from "./SectionRail.tsx";
+import { type Preset, SectionRail } from "./SectionRail.tsx";
 import { TemplatePicker } from "./TemplatePicker.tsx";
 import { cvToText } from "./text.ts";
 import type { EditSection, Of, State } from "./types.ts";
@@ -163,23 +163,18 @@ function LoadedEditor({ cv }: { cv: Cv }) {
       if (s?.type === type) fn(s as Of<typeof type>);
     });
 
-  /** Where a new or copied section goes: after `after` in its column, else at the end of main. */
-  const place = (d: CvDoc, key: string, after?: string) => {
+  /** Where a new or copied section goes: after `after` in its column, else at the end of main (or side). */
+  const place = (d: CvDoc, key: string, after?: string, side?: boolean) => {
     const col =
-      [d.layout.main, d.layout.side].find((c) => after && c.includes(after)) ?? d.layout.main;
+      [d.layout.main, d.layout.side].find((c) => after && c.includes(after)) ??
+      (side ? d.layout.side : d.layout.main);
     col.splice(after ? col.indexOf(after) + 1 : col.length, 0, key);
   };
-  const addSection = (type: "text" | "dated" | "skills") => {
+  const addSection = ({ type, label, side }: Preset) => {
     const key = `${type}-${newId()}`;
     edit((d) => {
-      const label = "New section";
-      d.sections[key] =
-        type === "text"
-          ? { type, label, html: "" }
-          : type === "dated"
-            ? { type, label, items: [] }
-            : { type, label, items: [] };
-      place(d, key);
+      d.sections[key] = type === "text" ? { type, label, html: "" } : { type, label, items: [] };
+      place(d, key, undefined, side);
     });
     setSelected(key);
   };
@@ -512,6 +507,11 @@ function LoadedEditor({ cv }: { cv: Cv }) {
             setStyle={(patch) =>
               edit((d) => {
                 Object.assign(d.style, patch);
+              })
+            }
+            resetStyle={() =>
+              edit((d) => {
+                d.style = {};
               })
             }
             context={() => cvToText(state.doc)}
