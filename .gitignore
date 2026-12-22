@@ -4,3 +4,6 @@ dist/
 .env
 *.log
 coverage/
+
+# local design explorations
+design-demos/
