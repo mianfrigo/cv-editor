@@ -9,6 +9,7 @@ import { PageFrame, Window } from "./ui.tsx";
 
 export function Login() {
   const navigate = useNavigate();
+  const { refetch } = authClient.useSession();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -25,9 +26,13 @@ export function Login() {
       mode === "in"
         ? await authClient.signIn.email({ email, password })
         : await authClient.signUp.email({ email, password, name: String(f.get("name")) });
-    setBusy(false);
     if (error) setError(error.message ?? "Could not sign in");
-    else navigate("/");
+    else {
+      // The cached session is still empty; load it before leaving, or the guard bounces back here.
+      await refetch();
+      navigate("/");
+    }
+    setBusy(false);
   }
 
   return (
