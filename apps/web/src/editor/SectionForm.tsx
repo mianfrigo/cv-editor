@@ -1,3 +1,4 @@
+import { webHref } from "@cv/render";
 import type { DatedItem, Section } from "@cv/schema";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutline from "@mui/icons-material/DeleteOutlineOutlined";
@@ -201,22 +202,29 @@ export function SectionForm(props: {
                       [
                         ["title", "Role", true],
                         ["org", "Organisation", true],
+                        ["orgUrl", "Organisation link", true],
                         ["start", "From", false],
                         ["end", "To", false],
                       ] as const
-                    ).map(([f, label, wide]) => (
-                      <TextField
-                        key={f}
-                        label={label}
-                        sx={wide ? { gridColumn: "1 / -1" } : undefined}
-                        value={item[f]}
-                        onChange={(e) =>
-                          set((it) => {
-                            it[f] = e.target.value;
-                          })
-                        }
-                      />
-                    ))}
+                    ).map(([f, label, wide]) => {
+                      const badLink = f === "orgUrl" && !!item.orgUrl && !webHref(item.orgUrl);
+                      return (
+                        <TextField
+                          key={f}
+                          label={label}
+                          placeholder={f === "orgUrl" ? "example.com (optional)" : undefined}
+                          sx={wide ? { gridColumn: "1 / -1" } : undefined}
+                          value={item[f] ?? ""}
+                          error={badLink}
+                          helperText={badLink ? "Enter a web address, like example.com" : undefined}
+                          onChange={(e) =>
+                            set((it) => {
+                              it[f] = e.target.value;
+                            })
+                          }
+                        />
+                      );
+                    })}
                   </Box>
                   <RichText
                     label={`${item.title || "Entry"} details`}
