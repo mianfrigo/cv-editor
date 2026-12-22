@@ -6,6 +6,9 @@ const id = z.string().min(1).max(64);
 const short = z.string().max(200);
 const html = z.string().max(20_000);
 
+/** A small photo stored inside the CV as a data URL (the editor resizes it to about 400 px). */
+export const PHOTO_PATTERN = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+
 export const ProfileSection = z.object({
   type: z.literal("profile"),
   fullName: short,
@@ -14,6 +17,7 @@ export const ProfileSection = z.object({
   phone: short,
   location: short,
   links: z.array(short).max(10),
+  photo: z.string().max(200_000).regex(PHOTO_PATTERN).optional(),
 });
 
 export const TextSection = z.object({
@@ -63,6 +67,14 @@ export const StyleTokens = z.object({
   text: color,
   background: color,
   font: z.string().max(100),
+  /** Font for the name and section titles. Falls back to `font`. */
+  headerFont: z.string().max(100).optional(),
+  /** Supporting colour: sidebars, panels, dates. Each template decides where it shows. */
+  secondary: color.optional(),
+  /** Colour of links in the contact details. */
+  link: color.optional(),
+  /** Number printed pages in the PDF. */
+  pageNumbers: z.boolean().optional(),
   /** Body text size in px; headings scale with the page. */
   fontSize: z.number().int().min(10).max(18).optional(),
 });

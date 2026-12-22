@@ -1,15 +1,18 @@
-import { getTemplate } from "@cv/render";
+import { FONTS, getTemplate, resolveStyle } from "@cv/render";
 import type { Section, StyleTokens } from "@cv/schema";
-import AddIcon from "@mui/icons-material/Add";
 import CloseIcon from "@mui/icons-material/Close";
 import {
   Box,
   Button,
   Chip,
+  Divider,
+  FormControlLabel,
   IconButton,
   MenuItem,
   Skeleton,
+  Slider,
   Stack,
+  Switch,
   TextField,
   Typography,
 } from "@mui/material";
@@ -22,14 +25,45 @@ import { SectionForm } from "./SectionForm.tsx";
 import { sectionLabel } from "./SectionRail.tsx";
 import type { EditSection, State } from "./types.ts";
 
-const FONTS = [
-  { label: "Georgia (serif)", value: "Georgia, serif" },
-  { label: "Segoe UI (sans)", value: "'Segoe UI', Helvetica, Arial, sans-serif" },
-  { label: "Palatino (serif)", value: "'Palatino Linotype', Palatino, serif" },
-  { label: "Arial (sans)", value: "Arial, Helvetica, sans-serif" },
-];
-const SIZES = [11, 12, 13, 14, 15, 16];
-const ACCENTS = ["#1f5f8b", "#1b7cf5", "#0f766e", "#1b2333", "#b3261e"];
+/** The font list, plus the current value when it is a custom stack the list doesn't know. */
+function fontOptions(value: string) {
+  return FONTS.some((f) => f.value === value)
+    ? FONTS
+    : [...FONTS, { label: (value.split(",")[0] ?? value).replaceAll("'", ""), value }];
+}
+
+/** A round colour swatch with a label; clicking opens the browser's colour picker. */
+function ColorDot(props: { label: string; value: string; onChange: (hex: string) => void }) {
+  return (
+    <Stack spacing={0.75} sx={{ alignItems: "center", width: 64 }}>
+      <Box
+        component="label"
+        sx={{
+          position: "relative",
+          width: 32,
+          height: 32,
+          borderRadius: "50%",
+          bgcolor: props.value,
+          boxShadow: `0 0 0 1px ${tokens.line}`,
+          cursor: "pointer",
+          "&:focus-within": { outline: "2px solid #1b7cf5", outlineOffset: 2 },
+        }}
+      >
+        <Box
+          component="input"
+          type="color"
+          value={props.value}
+          aria-label={`${props.label} colour`}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => props.onChange(e.target.value)}
+          sx={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", width: "100%" }}
+        />
+      </Box>
+      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+        {props.label}
+      </Typography>
+    </Stack>
+  );
+}
 
 export function Inspector(props: {
   cvId: string;
@@ -39,6 +73,7 @@ export function Inspector(props: {
   editSection: EditSection;
   onChangeTemplate: () => void;
   setStyle: (patch: Partial<StyleTokens>) => void;
+  resetStyle: () => void;
   context: () => string;
   language: string;
   savedAt: number;
@@ -48,12 +83,7 @@ export function Inspector(props: {
 }) {
   const { state, section } = props;
   const template = getTemplate(state.doc.template);
-  const accent = state.doc.style.accent ?? template.defaults.accent;
-  const font = state.doc.style.font ?? template.defaults.font;
-  const size = state.doc.style.fontSize ?? 14;
-  const fonts = FONTS.some((f) => f.value === font)
-    ? FONTS
-    : [...FONTS, { label: font, value: font }];
+  const style = resolveStyle(state.doc);
 
   return (
     <Box
@@ -102,7 +132,7 @@ export function Inspector(props: {
         />
       )}
 
-      <Group title="Style">
+      <Group title="Page style">
         <Stack
           direction="row"
           sx={{ alignItems: "center", justifyContent: "space-between", mb: 1.75 }}
@@ -117,14 +147,16 @@ export function Inspector(props: {
             Change
           </Button>
         </Stack>
-        <Box sx={{ display: "grid", gridTemplateColumns: "1fr 96px", gap: 1.25, mb: 1.75 }}>
+
+        <Typography sx={{ fontWeight: 800, mb: 1 }}>Font</Typography>
+        <Stack spacing={1.25} sx={{ mb: 1.75 }}>
           <TextField
             select
-            label="Font"
-            value={font}
-            onChange={(e) => props.setStyle({ font: e.target.value })}
+            label="Header"
+            value={style.headerFont}
+            onChange={(e) => props.setStyle({ headerFont: e.target.value })}
           >
-            {fonts.map((f) => (
+            {fontOptions(style.headerFont).map((f) => (
               <MenuItem key={f.value} value={f.value} sx={{ fontFamily: f.value }}>
                 {f.label}
               </MenuItem>
@@ -132,78 +164,76 @@ export function Inspector(props: {
           </TextField>
           <TextField
             select
-            label="Size"
-            value={size}
-            onChange={(e) => props.setStyle({ fontSize: Number(e.target.value) })}
+            label="Body"
+            value={style.font}
+            onChange={(e) => props.setStyle({ font: e.target.value })}
           >
-            {SIZES.map((n) => (
-              <MenuItem key={n} value={n}>
-                {n} px
+            {fontOptions(style.font).map((f) => (
+              <MenuItem key={f.value} value={f.value} sx={{ fontFamily: f.value }}>
+                {f.label}
               </MenuItem>
             ))}
           </TextField>
-        </Box>
-        <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
-          Accent
-        </Typography>
+          <Box>
+            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
+              Body font size
+            </Typography>
+            <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
+              <Slider
+                min={10}
+                max={18}
+                step={1}
+                value={style.fontSize}
+                aria-label="Body font size"
+                onChange={(_, v) => props.setStyle({ fontSize: v as number })}
+              />
+              <Typography sx={{ fontWeight: 800, minWidth: 40, textAlign: "right" }}>
+                {style.fontSize}px
+              </Typography>
+            </Stack>
+          </Box>
+        </Stack>
+
+        <Divider />
+        <FormControlLabel
+          labelPlacement="start"
+          sx={{ display: "flex", justifyContent: "space-between", mx: 0, my: 0.75 }}
+          label={<Typography sx={{ fontWeight: 800 }}>Page numbers</Typography>}
+          control={
+            <Switch
+              checked={style.pageNumbers}
+              onChange={(e) => props.setStyle({ pageNumbers: e.target.checked })}
+            />
+          }
+        />
+        <Divider />
+
         <Stack
           direction="row"
-          spacing={1.25}
-          sx={{ mt: 0.75 }}
-          role="group"
-          aria-label="Accent colour"
+          sx={{ alignItems: "center", justifyContent: "space-between", mt: 1.5, mb: 1.25 }}
         >
-          {[...new Set([template.defaults.accent, ...ACCENTS])].map((c) => (
-            <Box
-              key={c}
-              component="button"
-              type="button"
-              aria-label={`Accent ${c}`}
-              aria-pressed={c.toLowerCase() === accent.toLowerCase()}
-              onClick={() => props.setStyle({ accent: c })}
-              sx={{
-                width: 30,
-                height: 30,
-                borderRadius: "9px",
-                border: "2px solid #fff",
-                bgcolor: c,
-                cursor: "pointer",
-                p: 0,
-                boxShadow:
-                  c.toLowerCase() === accent.toLowerCase()
-                    ? "0 0 0 2px #1b7cf5"
-                    : `0 0 0 1px ${tokens.line}`,
-              }}
-            />
-          ))}
-          <Box
-            component="label"
-            title="Custom colour"
-            sx={{
-              position: "relative",
-              width: 30,
-              height: 30,
-              display: "grid",
-              placeItems: "center",
-              borderRadius: "9px",
-              border: "1.5px dashed #9aa8c4",
-              color: "text.secondary",
-              cursor: "pointer",
-              "&:focus-within": { outline: "2px solid #1b7cf5", outlineOffset: 2 },
-            }}
-          >
-            <AddIcon sx={{ fontSize: 18 }} />
-            <Box
-              component="input"
-              type="color"
-              value={accent}
-              aria-label="Custom accent colour"
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                props.setStyle({ accent: e.target.value })
-              }
-              sx={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", width: "100%" }}
-            />
-          </Box>
+          <Typography sx={{ fontWeight: 800 }}>Colors</Typography>
+          <Button size="small" onClick={props.resetStyle}>
+            Reset to template
+          </Button>
+        </Stack>
+        <Stack direction="row" sx={{ justifyContent: "space-between" }}>
+          <ColorDot
+            label="Primary"
+            value={style.accent}
+            onChange={(accent) => props.setStyle({ accent })}
+          />
+          <ColorDot
+            label="Secondary"
+            value={style.secondary}
+            onChange={(secondary) => props.setStyle({ secondary })}
+          />
+          <ColorDot label="Link" value={style.link} onChange={(link) => props.setStyle({ link })} />
+          <ColorDot
+            label="Background"
+            value={style.background}
+            onChange={(background) => props.setStyle({ background })}
+          />
         </Stack>
       </Group>
 

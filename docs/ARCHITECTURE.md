@@ -87,7 +87,7 @@ sections appear in the main column and which in the sidebar.
 ```ts
 type CvDoc = {
   template: string;                       // "classic" | "split"
-  style: { accent?: string; text?: string; background?: string; font?: string };
+  style: { accent?: string; text?: string; background?: string; font?: string; headerFont?: string; secondary?: string; link?: string; fontSize?: number; pageNumbers?: boolean };
   layout: { main: string[]; side: string[] };
   sections: Record<string, Section>;
 };

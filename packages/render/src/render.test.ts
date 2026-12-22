@@ -1,6 +1,6 @@
 import { starterDoc } from "@cv/schema";
 import { expect, test } from "vitest";
-import { renderCv, templates } from "./index.ts";
+import { renderCv, resolveStyle, templates } from "./index.ts";
 
 test("renders sections and escapes plain text", () => {
   const doc = starterDoc();
@@ -39,4 +39,50 @@ test("every template renders the profile, the sections and the skills", () => {
       "--on-accent:#111827",
     );
   }
+});
+
+const PIXEL =
+  "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=";
+
+test("a profile photo renders in every template; a non-image string is dropped", () => {
+  const doc = starterDoc();
+  const profile = doc.sections.profile;
+  if (profile?.type !== "profile") throw new Error("starter doc changed");
+  profile.photo = PIXEL;
+  for (const t of templates) {
+    expect(renderCv({ ...doc, template: t.id }), t.id).toContain('<img class="photo"');
+  }
+  profile.photo = 'x" onerror="alert(1)';
+  expect(renderCv(doc)).not.toContain("<img");
+});
+
+test("page style tokens reach the page; contact details become links", () => {
+  const doc = starterDoc();
+  const profile = doc.sections.profile;
+  if (profile?.type !== "profile") throw new Error("starter doc changed");
+  profile.email = "ada@example.com";
+  profile.links = ["example.com/ada", "javascript:alert(1)"];
+  doc.style = {
+    headerFont: "Lora, Georgia, serif",
+    secondary: "#123456",
+    link: "#abcdef",
+    pageNumbers: true,
+  };
+  const html = renderCv(doc);
+  expect(html).toContain("--header-font:Lora, Georgia, serif");
+  expect(html).toContain("--secondary:#123456");
+  expect(html).toContain("--link:#abcdef");
+  expect(html).toContain("counter(page)");
+  expect(html).toContain("fonts.googleapis.com");
+  expect(html).toContain('<a href="mailto:ada@example.com">');
+  expect(html).toContain('<a href="https://example.com/ada">');
+  expect(html).not.toContain('href="javascript');
+  expect(renderCv(starterDoc())).not.toContain("counter(page)");
+});
+
+test("resolveStyle fills every token from the template when the document sets none", () => {
+  const s = resolveStyle({ template: "nightfall", style: {} });
+  expect(s.secondary).toBe("#1c2e39");
+  expect(s.headerFont).toBe(s.font);
+  expect(resolveStyle({ template: "classic", style: {} }).secondary).toMatch(/^#[0-9a-f]{6}$/);
 });
