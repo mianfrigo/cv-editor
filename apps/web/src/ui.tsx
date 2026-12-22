@@ -16,10 +16,6 @@ import { useNavigate } from "react-router";
 import { authClient } from "./api.ts";
 import { tokens } from "./theme.ts";
 
-/** A4 at 96 dpi: the size template thumbnails are drawn at. */
-export const PAGE_W = 794;
-export const PAGE_H = 1123;
-
 /** A paper size at 96 dpi. */
 export function pagePx(size: PageSize = "a4") {
   const p = PAGE_SIZES[size];

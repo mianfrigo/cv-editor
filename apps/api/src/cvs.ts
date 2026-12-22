@@ -2,7 +2,7 @@ import { cvs, cvVersions, db } from "@cv/db";
 import { renderCv } from "@cv/render";
 import { CvPatchable, mergePatch, starterDoc } from "@cv/schema";
 import { and, desc, eq } from "drizzle-orm";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { type AuthEnv, requireUser } from "./auth.ts";
 import { htmlToPdf } from "./pdf.ts";
 import { sanitizeDoc } from "./sanitize.ts";
@@ -19,6 +19,12 @@ function owned(id: string, userId: string) {
     .where(and(eq(cvs.id, id), eq(cvs.userId, userId)))
     .then((r) => r[0]);
 }
+
+const pdfResponse = (c: Context, pdf: Uint8Array, disposition: string) =>
+  c.body(new Uint8Array(pdf), 200, {
+    "Content-Type": "application/pdf",
+    "Content-Disposition": disposition,
+  });
 
 const isUuid = (s: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
@@ -132,10 +138,7 @@ export const cvRoutes = new Hono<AuthEnv>()
     const parsed = CvPatchable.safeParse(await c.req.json().catch(() => undefined));
     if (!parsed.success) return c.json({ error: "invalid", issues: parsed.error.issues }, 400);
     const pdf = await htmlToPdf(renderCv(sanitizeDoc(parsed.data.doc), parsed.data.title));
-    return c.body(new Uint8Array(pdf), 200, {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="preview.pdf"`,
-    });
+    return pdfResponse(c, pdf, `inline; filename="preview.pdf"`);
   })
 
   .get("/:id/pdf", async (c) => {
@@ -143,8 +146,5 @@ export const cvRoutes = new Hono<AuthEnv>()
     if (!row) return c.json({ error: "not found" }, 404);
     const pdf = await htmlToPdf(renderCv(row.doc, row.title));
     const name = row.title.replace(/[^\w.-]+/g, "_") || "cv";
-    return c.body(new Uint8Array(pdf), 200, {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${name}.pdf"`,
-    });
+    return pdfResponse(c, pdf, `attachment; filename="${name}.pdf"`);
   });

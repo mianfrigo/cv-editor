@@ -13,12 +13,14 @@ import {
 } from "@mui/material";
 import { useMemo } from "react";
 import { tokens } from "../theme.ts";
-import { PAGE_H, PAGE_W, PageFrame } from "../ui.tsx";
+import { PageFrame, pagePx } from "../ui.tsx";
 
 /**
  * Every template drawn with the user's own CV, so the choice is made on real content.
  * The user's colours, font and language carry over to whichever template is picked.
  */
+const a4 = pagePx();
+
 export function TemplatePicker(props: {
   open: boolean;
   doc: CvDoc;
@@ -74,7 +76,7 @@ export function TemplatePicker(props: {
                     boxShadow: on
                       ? `0 0 0 3px ${tokens.tint}`
                       : "0 8px 20px -16px rgba(20,40,90,.4)",
-                    aspectRatio: `${PAGE_W} / ${PAGE_H}`,
+                    aspectRatio: `${a4.w} / ${a4.h}`,
                     transition: "box-shadow .15s, border-color .15s",
                     ".MuiButtonBase-root:hover > &": { borderColor: "primary.main" },
                   }}
