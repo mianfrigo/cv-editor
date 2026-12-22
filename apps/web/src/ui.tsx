@@ -25,26 +25,23 @@ export const dotted = {
   backgroundSize: "20px 20px",
 };
 
-/** The rounded white application window that floats on the desk. */
+/** The application window, full-bleed. */
 export function Window({ children, sx }: { children: ReactNode; sx?: SxProps<Theme> }) {
   return (
-    <Box sx={{ p: { xs: 0, md: 2.5 }, minHeight: "100vh", bgcolor: "background.default" }}>
-      <Paper
-        elevation={0}
-        sx={[
-          {
-            borderRadius: { xs: 0, md: 4.5 },
-            overflow: "hidden",
-            height: { xs: "auto", md: "calc(100vh - 40px)" },
-            minHeight: { xs: "100vh", md: 0 },
-            boxShadow: "0 1px 2px rgba(20,40,90,.06), 0 24px 60px -24px rgba(20,40,90,.28)",
-          },
-          ...(Array.isArray(sx) ? sx : [sx]),
-        ]}
-      >
-        {children}
-      </Paper>
-    </Box>
+    <Paper
+      square
+      elevation={0}
+      sx={[
+        {
+          overflow: "hidden",
+          height: { xs: "auto", md: "100vh" },
+          minHeight: { xs: "100vh", md: 0 },
+        },
+        ...(Array.isArray(sx) ? sx : [sx]),
+      ]}
+    >
+      {children}
+    </Paper>
   );
 }
 
