@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CV Editor — A · White Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* Direction A · White Room (roulette: web style 20, white-box gallery).
+   Form comes from the content: a CV is one blank sheet; the interface is the white wall around it.
+   Chrome is hairline text; the only colour is a single red hanko dot marking "where you are". */
+:root{
+  --wall:#fafaf8; --ink:#16161a; --mute:#62625e; --line:#e4e3de; --hanko:#c4302b;
+  --f:'Jost','Century Gothic','Segoe UI',sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--wall);color:var(--ink);font:400 15px/1.55 var(--f);letter-spacing:.01em;overflow:hidden}
+::selection{background:#f0d9d7}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+a{color:inherit}
+.view{display:none;height:100vh}
+body[data-view=editor] #editor,body[data-view=dashboard] #dashboard,body[data-view=login] #login{display:grid}
+.mute{color:var(--mute)}
+.label{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--hanko);margin-right:10px;vertical-align:middle}
+.link{border-bottom:1px solid var(--ink);padding-bottom:1px}
+.link:hover{color:var(--hanko);border-color:var(--hanko)}
+
+/* ---------- editor ---------- */
+#editor{grid-template-columns:372px 1fr 336px}
+.col{padding:40px 36px;overflow:auto;min-height:0}
+.col.left{border-right:1px solid var(--line)}
+.col.right{border-left:1px solid var(--line)}
+.back{font-size:13px;color:var(--mute)}
+.title{font:300 28px/1.2 var(--f);margin:26px 0 30px;letter-spacing:0;background:none;border:0;border-bottom:1px solid transparent;width:100%;color:var(--ink)}
+.title:hover,.title:focus{border-bottom-color:var(--line);outline:0}
+.index{list-style:none;padding:0;border-top:1px solid var(--line)}
+.index li{border-bottom:1px solid var(--line)}
+.index .row{display:flex;justify-content:space-between;align-items:baseline;width:100%;padding:13px 0;text-align:left}
+.index .row span:last-child{font-size:13px;color:var(--mute)}
+.index li.on .row{font-weight:500}
+.fields{padding:2px 0 22px}
+.fields label{display:block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
+.tools{display:flex;gap:18px;font-size:13px;color:var(--mute);margin-bottom:10px}
+.tools b{color:var(--ink)}
+textarea{width:100%;height:158px;resize:none;border:0;border-bottom:1px solid var(--ink);background:transparent;font:inherit;color:var(--ink);padding:4px 0 10px;caret-color:var(--hanko);line-height:1.6}
+textarea:focus{outline:0;border-bottom-width:2px}
+.look{margin-top:30px}
+.look .pair{display:flex;gap:16px;margin-top:12px;align-items:flex-end}
+.tpl{width:56px;text-align:center;font-size:13px;color:var(--mute)}
+.tpl i{display:block;width:56px;height:78px;border:1px solid var(--line);background:#fff;margin-bottom:8px;position:relative}
+.tpl i:before{content:"";position:absolute;left:8px;right:8px;top:10px;height:3px;background:var(--line);box-shadow:0 8px 0 var(--line),0 16px 0 var(--line),0 24px 0 var(--line),0 32px 0 var(--line)}
+.tpl.s i:before{left:20px}
+.tpl.s i:after{content:"";position:absolute;left:0;top:0;bottom:0;width:14px;background:var(--line)}
+.tpl.on{color:var(--ink)}.tpl.on i{border-color:var(--ink)}
+.sw{display:flex;gap:10px;margin-top:22px}
+.sw button{width:22px;height:22px;border-radius:50%;border:1px solid var(--line)}
+.sw button.on{box-shadow:0 0 0 3px var(--wall),0 0 0 4px var(--ink)}
+
+.stage{display:grid;place-items:center;min-height:0;overflow:hidden;position:relative}
+.stage .sheetwrap{box-shadow:0 1px 2px rgba(22,22,26,.06),0 14px 40px -12px rgba(22,22,26,.18)}
+.stage .meta{position:absolute;bottom:20px;left:0;right:0;text-align:center;font-size:13px;color:var(--mute)}
+.top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:34px}
+.btn{font-size:14px;letter-spacing:.06em;border:1px solid var(--ink);padding:9px 22px}
+.btn:hover{background:var(--ink);color:var(--wall)}
+.tabs{display:flex;gap:26px;border-bottom:1px solid var(--line);margin-bottom:22px}
+.tabs button{padding:0 0 10px;color:var(--mute);margin-bottom:-1px;border-bottom:1px solid transparent}
+.tabs button.on{color:var(--ink);border-color:var(--ink)}
+.tasks{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-bottom:24px}
+.tasks .on{border-bottom:1px solid var(--hanko)}
+.tasks button{color:var(--mute)}.tasks button.on{color:var(--ink)}
+.sugg{border-top:1px solid var(--line);padding:16px 0 4px}
+.sugg del{color:var(--mute);text-decoration-thickness:1px}
+.sugg p{margin-bottom:12px}
+.acts{display:flex;gap:20px;font-size:14px}
+.hist{list-style:none;padding:0}
+.hist li{padding:12px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;font-size:14px}
+.hist small{display:block;color:var(--mute);font-size:13px}
+.panel{display:none}.panel.on{display:block}
+.note{font-size:13px;color:var(--mute);margin-top:22px;line-height:1.6}
+
+/* ---------- CV sheet (shared A4 render) ---------- */
+.sheetwrap{width:566px;height:800px;background:#fff;overflow:hidden}
+.cv{width:794px;height:1123px;zoom:.713;padding:64px 68px;font:400 14px/1.5 Georgia,'Times New Roman',serif;color:#1c1c1c}
+.cv h1{font-size:40px;line-height:1.1;font-weight:400;letter-spacing:-.01em}
+.cv .role{color:#1f5f8b;font-size:17px;margin:4px 0 8px}
+.cv .contact{font:13px 'Segoe UI',Arial,sans-serif;color:#555;padding-bottom:14px;border-bottom:1.5px solid #1f5f8b;margin-bottom:6px}
+.cv h2{font:600 12px 'Segoe UI',Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#1f5f8b;margin:22px 0 8px}
+.cv .job{display:flex;justify-content:space-between;font-weight:700;margin-top:10px}
+.cv .job span{font-weight:400;color:#555}
+.cv ul{padding-left:18px;margin:4px 0}
+.stage .cv .hl{background:#f6e7e5}
+
+/* ---------- dashboard ---------- */
+#dashboard{grid-template-rows:auto 1fr;padding:44px 64px 0}
+.dtop{display:flex;justify-content:space-between;align-items:baseline}
+.dtop h1{font-weight:300;font-size:34px;letter-spacing:0}
+.shelf{display:flex;gap:56px;align-items:flex-end;padding-bottom:70px;overflow:hidden}
+.item{width:236px;flex:none}
+.item .pg{width:236px;height:334px;background:#fff;overflow:hidden;box-shadow:0 1px 2px rgba(22,22,26,.06),0 12px 30px -14px rgba(22,22,26,.22);margin-bottom:18px}
+.item .pg .cv{zoom:.297}
+.item h3{font-weight:400;font-size:17px}
+.item p{font-size:13px;color:var(--mute)}
+.item.blank .pg{background:transparent;border:1px dashed #b9b8b1;box-shadow:none;display:grid;place-items:center;font-size:44px;font-weight:200;color:var(--mute)}
+.item.sp .cv{border-left:0}
+
+/* ---------- login ---------- */
+#login{place-items:center}
+.lbox{width:340px}
+.lbox h1{font-weight:300;font-size:30px;margin:0 0 6px}
+.lbox label{display:block;margin-top:30px}
+.lbox input{width:100%;border:0;border-bottom:1px solid var(--ink);background:transparent;font:inherit;font-size:17px;padding:6px 0 8px;caret-color:var(--hanko)}
+.lbox input:focus{outline:0;border-bottom-width:2px}
+.lbox .btn{margin-top:40px;width:100%;padding:13px}
+.lbox p{margin-top:22px;font-size:14px}
+.switch{position:fixed;right:18px;bottom:12px;font-size:12px;color:var(--mute);display:flex;gap:14px}
+</style>
+</head>
+<body data-view="editor">
+
+<!-- ====================== EDITOR ====================== -->
+<main class="view" id="editor">
+  <section class="col left" aria-label="Edit">
+    <a class="back" href="#dashboard">← All CVs</a>
+    <input class="title" value="Data analyst, 2026" aria-label="CV title">
+    <ul class="index">
+      <li><button class="row"><span>Profile</span><span>Jordan Lee</span></button></li>
+      <li class="on">
+        <button class="row"><span><i class="dot"></i>Summary</span><span>open</span></button>
+        <div class="fields">
+          <label for="sum">Summary</label>
+          <div class="tools"><b>Bold</b><i>Italic</i><span>List</span></div>
+          <textarea id="sum">Analyst with seven years turning messy operational data into decisions. Built the weekly reporting used by the warehouse team to find where picking errors start. Comfortable in SQL, Python and a room full of sceptical managers.</textarea>
+        </div>
+      </li>
+      <li><button class="row"><span>Experience</span><span>2 roles</span></button></li>
+      <li><button class="row"><span>Education</span><span>1</span></button></li>
+      <li><button class="row"><span>Skills</span><span>6</span></button></li>
+    </ul>
+    <div class="look">
+      <span class="label">Look</span>
+      <div class="pair">
+        <button class="tpl on"><i></i>Classic</button>
+        <button class="tpl s"><i></i>Split</button>
+      </div>
+      <div class="sw" aria-label="Accent colour">
+        <button class="on" style="background:#1f5f8b" aria-label="Blue"></button>
+        <button style="background:#0f766e" aria-label="Green"></button>
+        <button style="background:#16161a" aria-label="Black"></button>
+        <button style="background:#c4302b" aria-label="Red"></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="stage" aria-label="Preview">
+    <div class="sheetwrap"><div class="cv" data-cv></div></div>
+    <div class="meta">A4 · page 1 of 1 · exactly what the PDF prints</div>
+  </section>
+
+  <section class="col right" aria-label="Help and history">
+    <div class="top"><span class="mute" style="font-size:13px"><i class="dot" style="background:#7a9a6b"></i>Saved just now</span><button class="btn">Export PDF</button></div>
+    <div class="tabs" role="tablist"><button class="on" data-tab="notes" role="tab">Notes</button><button data-tab="hist" role="tab">History</button></div>
+    <div class="panel on" id="notes">
+      <div class="tasks"><button>Write summary</button><button class="on">Improve</button><button>Proofread</button><button>Skills</button></div>
+      <div class="sugg">
+        <span class="label">Suggestion for Summary</span>
+        <p style="margin-top:10px"><del>Built the weekly reporting used by the warehouse team to find where picking errors start.</del></p>
+        <p>Built the weekly report that showed the warehouse team where picking errors begin, and which shift to ask first.</p>
+        <div class="acts"><button class="link">Use this</button><button class="mute">Dismiss</button></div>
+      </div>
+      <p class="note">Suggestions never replace your text until you use them.</p>
+    </div>
+    <div class="panel" id="hist">
+      <ul class="hist">
+        <li><span>Now<small>Today, 14:02</small></span><span class="mute">current</span></li>
+        <li><span>Before restore<small>Today, 11:40</small></span><button class="link">Restore</button></li>
+        <li><span>Autosaved<small>Yesterday, 18:15</small></span><button class="link">Restore</button></li>
+        <li><span>Autosaved<small>Mon, 09:30</small></span><button class="link">Restore</button></li>
+      </ul>
+      <p class="note">A snapshot is kept every ten minutes of editing, and before every restore.</p>
+    </div>
+  </section>
+</main>
+
+<!-- ====================== DASHBOARD ====================== -->
+<main class="view" id="dashboard">
+  <div class="dtop"><h1>Your CVs</h1><span class="mute" style="font-size:14px">jordan.lee@example.com · <a href="#login" class="link">Sign out</a></span></div>
+  <div class="shelf">
+    <a class="item blank" href="#editor" style="text-decoration:none"><div class="pg">+</div><h3>New CV</h3><p>Start from a blank sheet</p></a>
+    <a class="item" href="#editor" style="text-decoration:none"><div class="pg"><div class="cv" data-cv></div></div><h3>Data analyst, 2026</h3><p>Classic · edited today</p></a>
+    <a class="item sp" href="#editor" style="text-decoration:none"><div class="pg"><div class="cv" data-cv data-alt></div></div><h3>Analytics lead, Lisbon</h3><p>Split · edited 3 days ago</p></a>
+    <a class="item" href="#editor" style="text-decoration:none"><div class="pg"><div class="cv" data-cv data-alt></div></div><h3>Freelance, short</h3><p>Classic · edited 2 Dec</p></a>
+  </div>
+</main>
+
+<!-- ====================== LOGIN ====================== -->
+<main class="view" id="login">
+  <form class="lbox" onsubmit="location.hash='dashboard';return false">
+    <h1>Sign in</h1>
+    <p class="mute" style="margin:0">One sheet at a time.</p>
+    <label><span class="label">Email</span><input type="email" value="demo@example.com" autocomplete="username"></label>
+    <label><span class="label">Password</span><input type="password" autocomplete="current-password" placeholder="••••••••"></label>
+    <button class="btn">Sign in</button>
+    <p class="mute">No account yet? <a href="#" class="link">Create one</a></p>
+  </form>
+</main>
+
+<nav class="switch"><a href="#login">login</a><a href="#dashboard">dashboard</a><a href="#editor">editor</a></nav>
+
+<script>
+const sample={name:'Jordan Lee',role:'Data analyst',contact:'jordan.lee@example.com · +351 910 000 000 · Lisbon, Portugal',
+ sum:'Analyst with seven years turning messy operational data into decisions. Built the weekly reporting used by the warehouse team to find where picking errors start.',
+ jobs:[['Senior Data Analyst, Northwind Logistics','2021 – now',['Own the operations dashboard read by 40 supervisors every morning.','Moved reporting from spreadsheets to a tested SQL layer.']],['Data Analyst, Harbor &amp; Pine Retail','2018 – 2021',['Ran the A/B tests behind the 2019 checkout redesign.']]],
+ edu:'BSc Statistics, University of Porto · 2014 – 2017',skills:'SQL · Python · dbt · Tableau · Experiment design · Stakeholder reporting'};
+function cv(el){const s=sample;el.innerHTML=`<h1>${s.name}</h1><div class="role">${s.role}</div><div class="contact">${s.contact}</div>
+<h2>Summary</h2><p><span class="hl">${s.sum}</span></p><h2>Experience</h2>`+
+s.jobs.map(j=>`<div class="job">${j[0]}<span>${j[1]}</span></div><ul>${j[2].map(b=>`<li>${b}</li>`).join('')}</ul>`).join('')+
+`<h2>Education</h2><p>${s.edu}</p><h2>Skills</h2><p>${s.skills}</p>`}
+document.querySelectorAll('[data-cv]').forEach(cv);
+const setView=()=>document.body.dataset.view=location.hash.slice(1)||'editor';
+addEventListener('hashchange',setView);setView();
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x===b));
+ document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id===b.dataset.tab))});
+</script>
+</body>
+</html>

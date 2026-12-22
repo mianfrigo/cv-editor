@@ -1,51 +1,107 @@
-import { type FormEvent, useState } from "react";
+import { renderCv } from "@cv/render";
+import { starterDoc } from "@cv/schema";
+import { Alert, Box, Button, Paper, Stack, TextField, Typography } from "@mui/material";
+import { type FormEvent, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { authClient } from "./api.ts";
+import { tokens } from "./theme.ts";
+import { PageFrame, Window } from "./ui.tsx";
 
 export function Login() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const hero = useMemo(() => renderCv(starterDoc(), "Your CV"), []);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const email = String(f.get("email"));
     const password = String(f.get("password"));
+    setBusy(true);
+    setError("");
     const { error } =
       mode === "in"
         ? await authClient.signIn.email({ email, password })
         : await authClient.signUp.email({ email, password, name: String(f.get("name")) });
+    setBusy(false);
     if (error) setError(error.message ?? "Could not sign in");
     else navigate("/");
   }
 
   return (
-    <form className="card login" onSubmit={submit}>
-      <h1>{mode === "in" ? "Sign in" : "Create account"}</h1>
-      {mode === "up" && (
-        <label>
-          Name <input name="name" required autoComplete="name" />
-        </label>
-      )}
-      <label>
-        Email <input name="email" type="email" required autoComplete="email" />
-      </label>
-      <label>
-        Password{" "}
-        <input
-          name="password"
-          type="password"
-          required
-          minLength={8}
-          autoComplete="current-password"
-        />
-      </label>
-      {error && <p className="error">{error}</p>}
-      <button type="submit">{mode === "in" ? "Sign in" : "Sign up"}</button>
-      <button type="button" className="link" onClick={() => setMode(mode === "in" ? "up" : "in")}>
-        {mode === "in" ? "No account? Sign up" : "Have an account? Sign in"}
-      </button>
-    </form>
+    <Window sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" } }}>
+      <Box
+        sx={{
+          display: { xs: "none", md: "flex" },
+          flexDirection: "column",
+          justifyContent: "flex-end",
+          position: "relative",
+          overflow: "hidden",
+          bgcolor: tokens.navy,
+          color: "#fff",
+          p: 7,
+        }}
+      >
+        <Paper
+          elevation={0}
+          sx={{
+            position: "absolute",
+            top: 56,
+            right: 56,
+            width: 300,
+            transform: "rotate(-4deg)",
+            boxShadow: "0 30px 60px -20px rgba(0,0,0,.6)",
+            overflow: "hidden",
+          }}
+        >
+          <Box sx={{ height: 430, overflow: "hidden" }}>
+            <PageFrame html={hero} title="Sample CV" thumb />
+          </Box>
+        </Paper>
+        <Typography
+          variant="h1"
+          sx={{ fontSize: 38, lineHeight: 1.12, maxWidth: 420, position: "relative" }}
+        >
+          Your CV, exactly as it prints.
+        </Typography>
+        <Typography sx={{ color: "#bcd0f3", mt: 1.5, maxWidth: 380, position: "relative" }}>
+          Write on one side, see the A4 page on the other. Every change is saved and can be
+          restored.
+        </Typography>
+      </Box>
+
+      <Box sx={{ display: "grid", placeItems: "center", p: 3 }}>
+        <Stack component="form" onSubmit={submit} spacing={2} sx={{ width: "100%", maxWidth: 340 }}>
+          <Typography variant="h1" component="h1">
+            {mode === "in" ? "Sign in" : "Create account"}
+          </Typography>
+          {mode === "up" && <TextField name="name" label="Name" required autoComplete="name" />}
+          <TextField name="email" label="Email" type="email" required autoComplete="email" />
+          <TextField
+            name="password"
+            label="Password"
+            type="password"
+            required
+            autoComplete={mode === "in" ? "current-password" : "new-password"}
+            slotProps={{ htmlInput: { minLength: 8 } }}
+            helperText={mode === "up" ? "At least 8 characters" : undefined}
+          />
+          {error && <Alert severity="error">{error}</Alert>}
+          <Button type="submit" variant="contained" size="large" disabled={busy}>
+            {mode === "in" ? "Sign in" : "Sign up"}
+          </Button>
+          <Button
+            onClick={() => {
+              setError("");
+              setMode(mode === "in" ? "up" : "in");
+            }}
+          >
+            {mode === "in" ? "No account? Sign up" : "Have an account? Sign in"}
+          </Button>
+        </Stack>
+      </Box>
+    </Window>
   );
 }

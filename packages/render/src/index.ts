@@ -69,7 +69,7 @@ export function renderCv(doc: CvDoc, title = "CV"): string {
   const style = { ...t.defaults, ...doc.style };
   const vars = `:root{--accent:${style.accent};--text:${style.text};--background:${style.background};--font:${style.font};}`;
   const list = (keys: string[]) =>
-    keys.map((k) => (doc.sections[k] ? renderSection(doc.sections[k]) : "")).join("");
+    keys.map((k) => (doc.sections[k] ? tag(k, renderSection(doc.sections[k])) : "")).join("");
 
   const body =
     t.columns === "split"
@@ -81,6 +81,11 @@ export function renderCv(doc: CvDoc, title = "CV"): string {
         ]);
 
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>${vars}${base}${t.css}</style></head><body><div class="page">${body}</div></body></html>`;
+}
+
+/** Marks a section with its key so the editor can highlight the one being edited. */
+function tag(key: string, html: string): string {
+  return html.replace("<section", `<section data-s="${esc(key)}"`);
 }
 
 function renderSection(s: Section): string {

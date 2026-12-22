@@ -1,0 +1,210 @@
+import {
+  Avatar,
+  Box,
+  CircularProgress,
+  IconButton,
+  Menu,
+  MenuItem,
+  Paper,
+  Stack,
+  Typography,
+} from "@mui/material";
+import type { SxProps, Theme } from "@mui/material/styles";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router";
+import { authClient } from "./api.ts";
+import { tokens } from "./theme.ts";
+
+/** A4 at 96 dpi. */
+export const PAGE_W = 794;
+export const PAGE_H = 1123;
+
+export const dotted = {
+  bgcolor: "#f6f9ff",
+  backgroundImage: `radial-gradient(${tokens.dot} 1.1px, transparent 1.2px)`,
+  backgroundSize: "20px 20px",
+};
+
+/** The rounded white application window that floats on the desk. */
+export function Window({ children, sx }: { children: ReactNode; sx?: SxProps<Theme> }) {
+  return (
+    <Box sx={{ p: { xs: 0, md: 2.5 }, minHeight: "100vh", bgcolor: "background.default" }}>
+      <Paper
+        elevation={0}
+        sx={[
+          {
+            borderRadius: { xs: 0, md: 4.5 },
+            overflow: "hidden",
+            height: { xs: "auto", md: "calc(100vh - 40px)" },
+            minHeight: { xs: "100vh", md: 0 },
+            boxShadow: "0 1px 2px rgba(20,40,90,.06), 0 24px 60px -24px rgba(20,40,90,.28)",
+          },
+          ...(Array.isArray(sx) ? sx : [sx]),
+        ]}
+      >
+        {children}
+      </Paper>
+    </Box>
+  );
+}
+
+export function Loading() {
+  return (
+    <Box sx={{ display: "grid", placeItems: "center", minHeight: "60vh" }}>
+      <CircularProgress aria-label="Loading" />
+    </Box>
+  );
+}
+
+/** A soft-rounded group of controls, like the groups of the properties panel. */
+export function Group(props: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <Paper
+      variant="outlined"
+      sx={{ mx: 2, mt: 2, p: 1.75, pb: 2, bgcolor: tokens.soft, borderRadius: 3.5 }}
+    >
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "baseline",
+          pb: 1.25,
+          mb: 1.5,
+          borderBottom: 1,
+          borderColor: "divider",
+        }}
+      >
+        <Typography variant="subtitle2" component="h3">
+          {props.title}
+        </Typography>
+        {props.hint && (
+          <Typography variant="caption" color="text.secondary">
+            {props.hint}
+          </Typography>
+        )}
+      </Stack>
+      {props.children}
+    </Paper>
+  );
+}
+
+/** Square outlined icon button used in the top bar. */
+export function ToolButton(props: React.ComponentProps<typeof IconButton>) {
+  return (
+    <IconButton
+      {...props}
+      sx={[
+        {
+          width: 38,
+          height: 38,
+          border: 1,
+          borderColor: "divider",
+          bgcolor: "#fff",
+          "&:hover": { bgcolor: tokens.soft },
+          "&.Mui-disabled": { opacity: 0.45 },
+        },
+        ...(Array.isArray(props.sx) ? props.sx : [props.sx]),
+      ]}
+    />
+  );
+}
+
+/** Account avatar with a Sign out menu. */
+export function UserMenu() {
+  const navigate = useNavigate();
+  const { data } = authClient.useSession();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const name = data?.user.name || data?.user.email || "?";
+  return (
+    <>
+      <IconButton aria-label="Account" onClick={(e) => setAnchor(e.currentTarget)} sx={{ p: 0.5 }}>
+        <Avatar
+          sx={{
+            width: 34,
+            height: 34,
+            bgcolor: tokens.tint,
+            color: "primary.dark",
+            fontWeight: 800,
+          }}
+        >
+          {name.slice(0, 1).toUpperCase()}
+        </Avatar>
+      </IconButton>
+      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+        <MenuItem disabled sx={{ opacity: "1 !important" }}>
+          <Typography variant="body2" color="text.secondary">
+            {data?.user.email}
+          </Typography>
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
+            authClient.signOut().then(() => navigate("/login"));
+          }}
+        >
+          Sign out
+        </MenuItem>
+      </Menu>
+    </>
+  );
+}
+
+/**
+ * An A4 page shown at a width that fits its box. The same HTML becomes the PDF, so what is
+ * shown here is what prints. `thumb` crops to one page and ignores the pointer.
+ */
+export function PageFrame(props: { html: string; title: string; thumb?: boolean; pad?: number }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const [height, setHeight] = useState(PAGE_H);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    setWidth(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+
+  const scale = width ? Math.min(1, (width - 2 * (props.pad ?? 0)) / PAGE_W) : 0.5;
+  const h = props.thumb ? PAGE_H : height;
+  return (
+    <Box ref={box} sx={{ width: "100%" }}>
+      <Box
+        sx={{
+          width: PAGE_W * scale,
+          height: h * scale,
+          mx: "auto",
+          bgcolor: "#fff",
+          overflow: "hidden",
+          borderRadius: props.thumb ? 0 : "6px",
+          boxShadow: props.thumb
+            ? "none"
+            : "0 1px 2px rgba(20,40,90,.08), 0 20px 40px -20px rgba(20,40,90,.3)",
+        }}
+      >
+        <iframe
+          title={props.title}
+          // Same-origin lets us measure a multi-page document; no scripts can run in it.
+          sandbox="allow-same-origin"
+          srcDoc={props.html}
+          tabIndex={props.thumb ? -1 : undefined}
+          onLoad={(e) => {
+            const h = e.currentTarget.contentDocument?.documentElement.scrollHeight;
+            if (h) setHeight(Math.max(PAGE_H, h));
+          }}
+          style={{
+            width: PAGE_W,
+            height: h,
+            border: 0,
+            display: "block",
+            transform: `scale(${scale})`,
+            transformOrigin: "0 0",
+            pointerEvents: props.thumb ? "none" : "auto",
+          }}
+        />
+      </Box>
+    </Box>
+  );
+}

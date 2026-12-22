@@ -1,0 +1,271 @@
+import type { DatedItem, Section } from "@cv/schema";
+import AddIcon from "@mui/icons-material/Add";
+import DeleteOutline from "@mui/icons-material/DeleteOutlineOutlined";
+import { Box, Button, IconButton, Paper, Slider, Stack, TextField, Tooltip } from "@mui/material";
+import { Group } from "../ui.tsx";
+import { AiAssist } from "./AiAssist.tsx";
+import { RichText } from "./RichText.tsx";
+import { htmlToText, textToHtml } from "./text.ts";
+import type { EditSection } from "./types.ts";
+
+const newId = () => crypto.randomUUID().slice(0, 8);
+
+/** Content fields (and the AI help that fits the section) for the selected section. */
+export function SectionForm(props: {
+  id: string;
+  section: Section;
+  editSection: EditSection;
+  context: () => string;
+}) {
+  const { id, section: s, editSection, context } = props;
+
+  switch (s.type) {
+    case "profile":
+      return (
+        <Group title="Content">
+          <Stack spacing={1.75}>
+            {(
+              [
+                ["fullName", "Full name"],
+                ["headline", "Headline"],
+                ["email", "Email"],
+                ["phone", "Phone"],
+                ["location", "Location"],
+              ] as const
+            ).map(([f, label]) => (
+              <TextField
+                key={f}
+                label={label}
+                value={s[f]}
+                onChange={(e) =>
+                  editSection(id, "profile", (p) => {
+                    p[f] = e.target.value;
+                  })
+                }
+              />
+            ))}
+            <TextField
+              label="Links (one per line)"
+              multiline
+              minRows={2}
+              value={s.links.join("\n")}
+              onChange={(e) =>
+                editSection(id, "profile", (p) => {
+                  p.links = e.target.value.split("\n");
+                })
+              }
+            />
+          </Stack>
+        </Group>
+      );
+
+    case "text":
+      return (
+        <>
+          <Group title="Content">
+            <RichText
+              label={s.label}
+              value={s.html}
+              onChange={(html) =>
+                editSection(id, "text", (t) => {
+                  t.html = html;
+                })
+              }
+            />
+          </Group>
+          <Group title="Write with AI" hint="You decide what stays">
+            <AiAssist
+              tasks={["summary", "proofread"]}
+              input={(task) =>
+                task === "summary"
+                  ? { text: htmlToText(s.html) || "(empty)", context: context() }
+                  : { text: htmlToText(s.html) }
+              }
+              onInsert={(_, text) =>
+                editSection(id, "text", (t) => {
+                  t.html = textToHtml(text);
+                })
+              }
+            />
+          </Group>
+        </>
+      );
+
+    case "dated":
+      return (
+        <Group
+          title="Content"
+          hint={`${s.items.length} ${s.items.length === 1 ? "entry" : "entries"}`}
+        >
+          <Stack spacing={1.75}>
+            {s.items.map((item, i) => {
+              const set = (fn: (it: DatedItem) => void) =>
+                editSection(id, "dated", (d) => {
+                  const it = d.items[i];
+                  if (it) fn(it);
+                });
+              return (
+                <Paper key={item.id} variant="outlined" sx={{ p: 1.5, borderRadius: 3 }}>
+                  <Box
+                    sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.25, mb: 1.25 }}
+                  >
+                    {(
+                      [
+                        ["title", "Role"],
+                        ["org", "Organisation"],
+                        ["start", "From"],
+                        ["end", "To"],
+                      ] as const
+                    ).map(([f, label]) => (
+                      <TextField
+                        key={f}
+                        label={label}
+                        value={item[f]}
+                        onChange={(e) =>
+                          set((it) => {
+                            it[f] = e.target.value;
+                          })
+                        }
+                      />
+                    ))}
+                  </Box>
+                  <RichText
+                    label={`${item.title || "Entry"} details`}
+                    value={item.html}
+                    onChange={(html) =>
+                      set((it) => {
+                        it.html = html;
+                      })
+                    }
+                  />
+                  <Stack
+                    direction="row"
+                    sx={{ alignItems: "flex-start", justifyContent: "space-between", mt: 1.25 }}
+                  >
+                    <AiAssist
+                      tasks={["improve"]}
+                      input={() => ({
+                        text: htmlToText(item.html) || item.title,
+                        context: context(),
+                      })}
+                      onInsert={(_, text) =>
+                        set((it) => {
+                          it.html = textToHtml(text);
+                        })
+                      }
+                    />
+                    <Tooltip title="Remove entry">
+                      <IconButton
+                        aria-label="Remove entry"
+                        onClick={() =>
+                          editSection(id, "dated", (d) => {
+                            d.items.splice(i, 1);
+                          })
+                        }
+                      >
+                        <DeleteOutline />
+                      </IconButton>
+                    </Tooltip>
+                  </Stack>
+                </Paper>
+              );
+            })}
+            <Button
+              variant="outlined"
+              startIcon={<AddIcon />}
+              onClick={() =>
+                editSection(id, "dated", (d) =>
+                  d.items.push({ id: newId(), title: "", org: "", start: "", end: "", html: "" }),
+                )
+              }
+            >
+              Add entry
+            </Button>
+          </Stack>
+        </Group>
+      );
+
+    case "skills":
+      return (
+        <>
+          <Group title="Content" hint={`${s.items.length} skills`}>
+            <Stack spacing={1.5}>
+              {s.items.map((item, i) => (
+                <Stack key={item.id} direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+                  <TextField
+                    value={item.name}
+                    placeholder="Skill"
+                    slotProps={{ htmlInput: { "aria-label": "Skill" } }}
+                    onChange={(e) =>
+                      editSection(id, "skills", (d) => {
+                        const it = d.items[i];
+                        if (it) it.name = e.target.value;
+                      })
+                    }
+                  />
+                  <Slider
+                    size="small"
+                    min={0}
+                    max={5}
+                    step={1}
+                    marks
+                    value={item.level}
+                    aria-label={`${item.name || "Skill"} level`}
+                    sx={{ width: 110, flex: "none", mx: 0.5 }}
+                    onChange={(_, v) =>
+                      editSection(id, "skills", (d) => {
+                        const it = d.items[i];
+                        if (it) it.level = v as number;
+                      })
+                    }
+                  />
+                  <IconButton
+                    aria-label={`Remove ${item.name || "skill"}`}
+                    onClick={() =>
+                      editSection(id, "skills", (d) => {
+                        d.items.splice(i, 1);
+                      })
+                    }
+                  >
+                    <DeleteOutline />
+                  </IconButton>
+                </Stack>
+              ))}
+              <Button
+                variant="outlined"
+                startIcon={<AddIcon />}
+                onClick={() =>
+                  editSection(id, "skills", (d) =>
+                    d.items.push({ id: newId(), name: "", level: 3 }),
+                  )
+                }
+              >
+                Add skill
+              </Button>
+            </Stack>
+          </Group>
+          <Group title="Write with AI" hint="You decide what stays">
+            <AiAssist
+              tasks={["skills"]}
+              input={() => ({
+                text: s.items.map((i) => i.name).join(", ") || "(none yet)",
+                context: context(),
+              })}
+              onInsert={(_, text) =>
+                editSection(id, "skills", (d) => {
+                  for (const name of text
+                    .split(",")
+                    .map((n) => n.trim())
+                    .filter(Boolean)) {
+                    if (!d.items.some((i) => i.name.toLowerCase() === name.toLowerCase())) {
+                      d.items.push({ id: newId(), name: name.slice(0, 200), level: 3 });
+                    }
+                  }
+                })
+              }
+            />
+          </Group>
+        </>
+      );
+  }
+}
