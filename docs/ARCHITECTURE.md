@@ -87,7 +87,7 @@ sections appear in the main column and which in the sidebar.
 ```ts
 type CvDoc = {
   template: string;                       // "classic" | "split"
-  style: { accent?: string; text?: string; background?: string; font?: string; headerFont?: string; secondary?: string; link?: string; fontSize?: number; pageNumbers?: boolean };
+  style: { accent?: string; text?: string; background?: string; font?: string; headerFont?: string; secondary?: string; link?: string; fontSize?: number; pageSize?: "a4" | "a5" | "letter" | "legal"; pageNumbers?: boolean };
   layout: { main: string[]; side: string[] };
   sections: Record<string, Section>;
 };
@@ -166,7 +166,7 @@ One streaming endpoint, `POST /api/ai/suggest`, with a fixed set of tasks:
 ## 7. PDF
 
 `GET /api/cvs/:id/pdf` renders the CV with `renderCv()`, loads it into Chromium with
-`page.setContent()` and returns `page.pdf({ format: "A4", printBackground: true })`.
+`page.setContent()` and returns `page.pdf({ preferCSSPageSize: true, printBackground: true })` (the document's `@page` rule sets the paper size).
 One browser is launched on first use and reused; each request gets its own page.
 The host needs Chromium (`pnpm --filter @cv/api exec playwright install --with-deps chromium`,
 or the Playwright Docker image).

@@ -1,5 +1,5 @@
 import { getTemplate, renderCv } from "@cv/render";
-import { type CvDoc, diffPatch, LANGUAGES, type Section } from "@cv/schema";
+import { type CvDoc, diffPatch, LANGUAGES, PAGE_SIZES, type Section } from "@cv/schema";
 import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
 import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlineOutlined";
@@ -229,6 +229,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
     qc.invalidateQueries({ queryKey: ["versions", cv.id] });
   };
 
+  const paper = PAGE_SIZES[state.doc.style.pageSize ?? "a4"];
   const profile = Object.values(state.doc.sections).find((x) => x.type === "profile");
   const fullName = profile?.type === "profile" ? profile.fullName : "";
   const canEditSection = !!section && section.type !== "profile";
@@ -421,7 +422,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
             flex: 1,
             height: "100%",
             display: { xs: "none", md: "block" },
-            // A4 is 21 cm wide: a tick every cm (≈37.8 px), a long one every 5.
+            // A tick every cm (≈37.8 px), a long one every 5.
             backgroundImage: `repeating-linear-gradient(90deg, #b9c3d6 0 1px, transparent 1px 37.8px), repeating-linear-gradient(90deg, #d5dce9 0 1px, transparent 1px 7.56px)`,
             backgroundSize: "100% 9px, 100% 5px",
             backgroundRepeat: "no-repeat",
@@ -463,7 +464,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
               <Typography sx={{ fontWeight: 800, flex: 1 }}>
                 Page 1{" "}
                 <Box component="span" sx={{ color: "text.secondary", fontWeight: 600 }}>
-                  · A4 · 21 × 29.7 cm
+                  · {paper.label} · {+(paper.w / 10).toFixed(1)} × {+(paper.h / 10).toFixed(1)} cm
                 </Box>
               </Typography>
               <Tooltip title="Duplicate section">
@@ -493,7 +494,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
                 </span>
               </Tooltip>
             </Box>
-            <PageFrame html={preview} title="CV preview" />
+            <PageFrame html={preview} title="CV preview" size={state.doc.style.pageSize} />
           </Box>
         </Box>
         {panelOpen && (

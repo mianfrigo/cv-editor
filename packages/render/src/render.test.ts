@@ -86,3 +86,15 @@ test("resolveStyle fills every token from the template when the document sets no
   expect(s.headerFont).toBe(s.font);
   expect(resolveStyle({ template: "classic", style: {} }).secondary).toMatch(/^#[0-9a-f]{6}$/);
 });
+
+test("page size sets the @page box and the layout width; A4 is the default", () => {
+  const doc = starterDoc();
+  expect(renderCv(doc)).toContain("@page{size:210mm 297mm;margin:0}");
+  doc.style.pageSize = "letter";
+  expect(renderCv(doc)).toContain("@page{size:215.9mm 279.4mm;margin:0}");
+  doc.style.pageSize = "a5";
+  const html = renderCv(doc);
+  expect(html).toContain("@page{size:148mm 210mm;margin:0}");
+  expect(html).toContain("--zoom:0.8;--page-w:185mm;--page-h:262.5mm");
+  expect(resolveStyle(doc).pageSize).toBe("a5");
+});

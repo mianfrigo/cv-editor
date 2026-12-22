@@ -632,8 +632,7 @@ h2 { padding-bottom: 3px; margin-bottom: 9px; color: var(--secondary); font-size
     css: `
 html { background: linear-gradient(180deg, var(--accent) 0, var(--background) 45%, var(--accent) 100%) !important; }
 body { background: transparent; }
-.page { width: 182mm; min-height: 269mm; margin: 14mm auto; padding: 12mm 10mm; background: color-mix(in srgb, var(--secondary) 48%, transparent); }
-@media print { .page { min-height: 245mm; } }
+.page { width: calc(var(--page-w) - 28mm); min-height: calc(var(--page-h) - 28mm); margin: 14mm auto; padding: 12mm 10mm; background: color-mix(in srgb, var(--secondary) 48%, transparent); }
 .profile { text-align: center; margin-bottom: 9mm; }
 .profile .photo { width: 28mm; height: 28mm; margin: 0 auto 8px; border: 2px solid var(--text); }
 h1 { font-size: 20pt; font-weight: 300; letter-spacing: .05em; text-transform: uppercase; }
