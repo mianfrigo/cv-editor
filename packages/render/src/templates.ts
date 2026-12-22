@@ -609,6 +609,185 @@ h2 { padding-bottom: 3px; margin-bottom: 9px; color: var(--secondary); font-size
 .dates { color: color-mix(in srgb, var(--text) 62%, var(--background)); }
 `,
   },
+
+  // ---- Second layout-led set. ----
+
+  // Lakeview: a full-bleed gradient backdrop with a translucent panel; centred photo and name, then a
+  // timeline with organisation and dates in a left column.
+  {
+    id: "lakeview",
+    name: "Lakeview",
+    description: "Dark backdrop and translucent panel, centred photo, timeline of roles.",
+    columns: "single",
+    skills: "bars",
+    defaults: {
+      accent: "#4f8fc7",
+      secondary: "#000000",
+      link: "#9ccbff",
+      text: "#ffffff",
+      background: "#0c2038",
+      font: "'Open Sans', 'Segoe UI', Arial, sans-serif",
+      headerFont: "'Open Sans', 'Segoe UI', Arial, sans-serif",
+    },
+    css: `
+html { background: linear-gradient(180deg, var(--accent) 0, var(--background) 45%, var(--accent) 100%) !important; }
+body { background: transparent; }
+.page { width: 182mm; min-height: 269mm; margin: 14mm auto; padding: 12mm 10mm; background: color-mix(in srgb, var(--secondary) 48%, transparent); }
+@media print { .page { min-height: 245mm; } }
+.profile { text-align: center; margin-bottom: 9mm; }
+.profile .photo { width: 28mm; height: 28mm; margin: 0 auto 8px; border: 2px solid var(--text); }
+h1 { font-size: 20pt; font-weight: 300; letter-spacing: .05em; text-transform: uppercase; }
+.headline { margin-top: 5px; font-size: 11pt; font-style: italic; color: var(--link); }
+.headline::after { content: ""; display: block; width: 42mm; height: 1px; margin: 8px auto 0; background: color-mix(in srgb, var(--text) 55%, transparent); }
+.profile .contact { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin-top: 9px; font-size: 8.5pt; }
+h2 { padding-left: 36mm; color: var(--text); font-size: 14pt; font-weight: 300; letter-spacing: .03em; }
+section > .rich, section > .skills { padding-left: 36mm; }
+.item { position: relative; display: grid; grid-template-columns: 30mm 1fr; margin-bottom: 14px; }
+.item::before { content: ""; position: absolute; left: 30mm; top: 4px; bottom: -14px; width: 1px; background: color-mix(in srgb, var(--text) 45%, transparent); }
+.item::after { content: ""; position: absolute; left: calc(30mm - 3px); top: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--text); }
+.item-head { display: contents; font-weight: 400; }
+.item-head > span:first-child { grid-column: 2; grid-row: 1; padding-left: 6mm; font-size: 11pt; font-weight: 600; }
+.item-head .dates { grid-column: 1; grid-row: 2; padding-right: 5mm; text-align: right; font-size: 7.5pt; color: var(--text); opacity: .75; }
+.org { grid-column: 1; grid-row: 1; padding-right: 5mm; text-align: right; font-size: 8pt; font-style: normal; opacity: .85; }
+.item .rich { grid-column: 2; grid-row: 2 / span 2; padding-left: 6mm; font-size: 9pt; }
+.skills { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 8mm; }
+.skills.bars li { display: block; margin: 0; font-size: 8pt; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.bar { width: 100%; height: 2px; margin-top: 4px; border-radius: 0; background: color-mix(in srgb, var(--text) 25%, transparent); }
+.bar i { border-radius: 0; background: var(--link); }`,
+  },
+
+  // Ledger: a pale header band (photo left, name, contact), then each section as a left label column
+  // and a content column; dated entries run on a dotted timeline with the dates on the left.
+  {
+    id: "ledger",
+    name: "Ledger",
+    description: "Pale header band, label column on the left, dated timeline.",
+    columns: "banner",
+    skills: "bars",
+    defaults: {
+      accent: "#2f9de0",
+      secondary: "#f3f3f3",
+      link: "#2f9de0",
+      text: "#1c1c1c",
+      background: "#ffffff",
+      font: "'Open Sans', 'Segoe UI', Arial, sans-serif",
+      headerFont: "Montserrat, 'Segoe UI', Arial, sans-serif",
+    },
+    css: `
+.page { padding: 0; display: flex; flex-direction: column; }
+.banner { background: var(--secondary); padding: 12mm 14mm 9mm; border-bottom: 1px solid ${hair}; }
+.banner .profile { display: grid; grid-template-columns: auto 1fr; column-gap: 7mm; align-items: center; border: 0; margin: 0; padding: 0; }
+.banner .photo { grid-row: 1 / span 3; width: 26mm; height: 26mm; margin: 0; }
+.banner h1, .banner .headline, .banner .contact { grid-column: 2; }
+.banner .profile:not(:has(.photo)) { grid-template-columns: 1fr; }
+.banner .profile:not(:has(.photo)) > * { grid-column: 1; }
+.banner h1 { font-size: 23pt; font-weight: 700; letter-spacing: -.01em; }
+.banner .headline { margin-top: 2px; font-size: 10.5pt; color: var(--accent); }
+.banner .contact { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 6px; font-size: 8pt; color: color-mix(in srgb, var(--text) 62%, var(--background)); }
+.cols { display: flex; flex-direction: column; padding: 8mm 14mm 14mm; flex: 1; }
+.main, .side { display: block; }
+section:not(.profile) { display: grid; grid-template-columns: 34mm 1fr; margin-bottom: 14px; }
+h2 { grid-column: 1; grid-row: 1; margin: 0; padding-right: 4mm; color: var(--text); font-size: 8.5pt; font-weight: 800; letter-spacing: .06em; }
+section > .rich, section > .skills { grid-column: 2; grid-row: 1; }
+section > .item { grid-column: 1 / -1; position: relative; display: grid; grid-template-columns: 34mm 1fr; margin-bottom: 9px; }
+h2:has(~ .item) { grid-column: 1 / -1; margin-bottom: 8px; }
+.item::before { content: ""; position: absolute; left: 34mm; top: 0; bottom: -9px; width: 1px; background: ${hair}; }
+.item::after { content: ""; position: absolute; left: calc(34mm - 3px); top: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.item-head { display: contents; font-weight: 400; }
+.item-head > span:first-child { grid-column: 2; grid-row: 1; padding-left: 6mm; font-size: 9.5pt; font-weight: 700; }
+.item-head .dates { grid-column: 1; grid-row: 1; font-size: 7.5pt; font-weight: 700; text-transform: uppercase; color: var(--text); opacity: 1; }
+.org { grid-column: 2; grid-row: 2; padding-left: 6mm; color: color-mix(in srgb, var(--text) 55%, var(--background)); font-style: normal; font-size: 9pt; }
+.item .rich { grid-column: 2; grid-row: 3; padding-left: 6mm; font-size: 8.5pt; }
+.skills { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8mm; }
+.skills.bars li { display: block; margin: 0; font-size: 7pt; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.bar { width: 100%; height: 3px; margin-top: 4px; border-radius: 0; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.bar i { border-radius: 0; }`,
+  },
+
+  // Pennant: a colour block whose lower edge is cut to a point holds name and contact; the right column
+  // runs a serif timeline with dotted entries.
+  {
+    id: "pennant",
+    name: "Pennant",
+    description: "Colour block cut to a point, serif timeline, grey heading tabs.",
+    columns: "split",
+    skills: "bars",
+    defaults: {
+      accent: "#0a8bf5",
+      secondary: "#e4e4e4",
+      link: "#0a8bf5",
+      text: "#2a2a2a",
+      background: "#ffffff",
+      font: "'Open Sans', 'Segoe UI', Arial, sans-serif",
+      headerFont: "Lora, Georgia, serif",
+    },
+    css: `
+.page { display: grid; grid-template-columns: 66mm 1fr; padding: 0; }
+.side { padding: 0 8mm 12mm; }
+.side .profile { margin: 0 -8mm 6mm; padding: 14mm 8mm 22mm; background: var(--accent); color: var(--on-accent); clip-path: polygon(0 0, 100% 0, 100% 82%, 50% 100%, 0 82%); }
+.side .photo { width: 26mm; height: 26mm; margin: 0 0 9px; border: 2px solid var(--on-accent); }
+.side h1 { font-size: 20pt; font-weight: 600; letter-spacing: -.005em; }
+.side .headline { margin-top: 4px; font-size: 9.5pt; }
+.side .contact { margin-top: 10px; font-size: 8pt; font-weight: 700; overflow-wrap: anywhere; }
+.side .contact li { margin-bottom: 3px; }
+.side .contact a { color: inherit; }
+.main { padding: 14mm 14mm 14mm 4mm; }
+h2 { position: relative; z-index: 0; display: inline-block; margin-bottom: 9px; color: var(--text); font-size: 12.5pt; font-weight: 700; text-transform: none; letter-spacing: 0; }
+h2::before { content: ""; position: absolute; z-index: -1; left: -7px; top: -4px; width: 22px; height: 26px; background: var(--secondary); }
+.skills.bars li { display: block; margin-bottom: 7px; font-size: 8.5pt; }
+.bar { width: 100%; height: 2px; margin-top: 3px; border-radius: 0; background: color-mix(in srgb, var(--accent) 25%, transparent); }
+.bar i { border-radius: 0; }
+.main .item { position: relative; display: flex; flex-direction: column; padding: 0 0 4px 16px; border-left: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }
+.main .item::before { content: ""; position: absolute; left: -5px; top: 3px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.item-head { display: contents; }
+.item-head > span:first-child { order: 1; font: 600 11.5pt var(--header-font); }
+.org { order: 2; color: var(--accent); font-style: normal; font-weight: 700; font-size: 9pt; }
+.item-head .dates { order: 3; font-size: 7.5pt; color: color-mix(in srgb, var(--text) 55%, var(--background)); }
+.item .rich { order: 4; font-size: 8.5pt; }`,
+  },
+
+  // Meadow: a solid sidebar with contact, objective and segmented skill bars; the right column leads
+  // with the name and runs entries with a dates column on the left.
+  {
+    id: "meadow",
+    name: "Meadow",
+    description: "Solid sidebar with segmented skill bars, dates column on the right.",
+    columns: "split",
+    skills: "bars",
+    defaults: {
+      accent: "#37c3a0",
+      secondary: "#6b7280",
+      link: "#14866d",
+      text: "#222222",
+      background: "#ffffff",
+      font: "'Open Sans', 'Segoe UI', Arial, sans-serif",
+      headerFont: "'Open Sans', 'Segoe UI', Arial, sans-serif",
+    },
+    css: `
+.page { display: grid; grid-template-columns: 62mm 1fr; align-content: start; padding: 0;
+  background: linear-gradient(to right, var(--accent) 0 62mm, var(--background) 62mm); }
+.page::before { content: ""; grid-column: 1; grid-row: 1 / span 3; }
+.side, .side .profile { display: contents; }
+.photo { grid-column: 1; grid-row: 1; width: 32mm; height: 32mm; margin: 12mm auto 0; border: 3px solid var(--on-accent); }
+.contact { grid-column: 1; grid-row: 2 / span 2; align-self: start; padding: 8mm 7mm 4mm; margin: 0; color: var(--on-accent); font-size: 8.5pt; overflow-wrap: anywhere; }
+.contact li { margin-bottom: 4px; }
+.contact a { color: inherit; }
+h1 { grid-column: 2; grid-row: 1; align-self: end; margin: 14mm 14mm 0 12mm; font-size: 25pt; font-weight: 600; letter-spacing: -.01em; }
+.headline { grid-column: 2; grid-row: 2; align-self: start; margin: 4px 14mm 0 12mm; font-size: 11pt; color: var(--secondary); }
+.side > section:not(.profile) { grid-column: 1; align-self: start; padding: 0 7mm; margin-bottom: 7mm; color: var(--on-accent); }
+.side h2 { color: var(--on-accent); font-size: 11pt; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.main { grid-column: 2; grid-row: 3 / span 40; align-self: start; padding: 6mm 14mm 14mm 12mm; }
+.main h2 { padding-bottom: 3px; color: var(--text); font-size: 12pt; font-weight: 400; text-transform: none; letter-spacing: 0; border-bottom: 1px solid ${hair}; }
+.main .item { display: grid; grid-template-columns: 24mm 1fr; margin-bottom: 12px; }
+.item-head { display: contents; font-weight: 400; }
+.item-head > span:first-child { grid-column: 2; grid-row: 1; font-weight: 700; }
+.item-head .dates { grid-column: 1; grid-row: 1 / span 3; font-size: 8.5pt; white-space: normal; }
+.org { grid-column: 2; grid-row: 2; font-style: normal; color: var(--secondary); }
+.item .rich { grid-column: 2; grid-row: 3; font-size: 8.5pt; }
+.skills.bars li { display: block; margin-bottom: 9px; font-size: 9pt; }
+.bar { width: 100%; height: 6px; margin-top: 4px; border-radius: 0; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--on-accent) 28%, transparent) 0 9px, transparent 9px 11px); }
+.bar i { border-radius: 0; background: repeating-linear-gradient(90deg, var(--on-accent) 0 9px, transparent 9px 11px); }`,
+  },
 ];
 
 export function getTemplate(id: string): Template {
