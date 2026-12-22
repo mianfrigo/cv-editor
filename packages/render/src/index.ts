@@ -14,7 +14,13 @@ body { font-family: var(--font); color: var(--text); background: var(--backgroun
 .page { width: var(--page-w); min-height: var(--page-h); zoom: var(--zoom); padding: 16mm; }
 h1 { font-family: var(--header-font); font-size: 22pt; margin: 0; line-height: 1.1; }
 h2 { font-family: var(--header-font); font-size: 10pt; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); margin: 0 0 6px; }
-section { margin-bottom: 16px; break-inside: avoid; }
+section { margin-bottom: 16px; }
+h2 { break-after: avoid; }
+.page, .main, .cols { box-decoration-break: clone; }
+.item-head { break-inside: avoid; }
+.item-head, .org { break-after: avoid; }
+.skills li, .rich li { break-inside: avoid; }
+.item, .rich { orphans: 2; widows: 2; }
 .headline { font-size: 12pt; margin-top: 4px; }
 .contact { list-style: none; padding: 0; margin: 8px 0 0; font-size: 9.5pt; }
 .item { margin-bottom: 10px; }
@@ -72,7 +78,7 @@ export function renderCv(doc: CvDoc, title = "CV"): string {
   const vars = `:root{--accent:${style.accent};--text:${style.text};--background:${style.background};--font:${style.font};--header-font:${style.headerFont ?? style.font};--secondary:${secondary};--link:${style.link ?? "var(--accent)"};--size:${style.fontSize ?? 14}px;--on-accent:${onAccent(style.accent)};}`;
   const paper = PAGE_SIZES[style.pageSize ?? "a4"];
   const mm = (n: number) => `${+(n / paper.scale).toFixed(2)}mm`;
-  const page = `@page{size:${paper.w}mm ${paper.h}mm;margin:0}:root{--zoom:${paper.scale};--page-w:${mm(paper.w)};--page-h:${mm(paper.h)}}`;
+  const page = `@page{size:${paper.w}mm ${paper.h}mm;margin:0}:root{--zoom:${paper.scale};--sheet-h:${paper.h}mm;--page-w:${mm(paper.w)};--page-h:${mm(paper.h)}}`;
   const numbers = style.pageNumbers ? pageNumbers(secondary, style.font, mm(paper.h - 10)) : "";
   const links = fontLinks([style.font, style.headerFont ?? style.font]);
   const list = (keys: string[]) =>
@@ -153,7 +159,7 @@ function orgName(org: string, url = ""): string {
 function pageNumbers(color: string, font: string, printHeight: string): string {
   return `
 @page { margin: 0 0 10mm; @bottom-center { content: counter(page); font: 8pt ${font}; color: ${color}; } }
-html { background: var(--background); }
+html { background-color: var(--background); }
 @media print { :root { --page-h: ${printHeight}; } }
 @media screen { .page { position: relative; } .page::after { content: "1"; position: absolute; left: 0; right: 0; bottom: 4mm; text-align: center; font-size: 8pt; color: ${color}; } }`;
 }
