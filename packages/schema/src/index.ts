@@ -1,0 +1,118 @@
+import { z } from "zod";
+
+export { diffPatch, mergePatch } from "./merge-patch.ts";
+
+const id = z.string().min(1).max(64);
+const short = z.string().max(200);
+const html = z.string().max(20_000);
+
+export const ProfileSection = z.object({
+  type: z.literal("profile"),
+  fullName: short,
+  headline: short,
+  email: short,
+  phone: short,
+  location: short,
+  links: z.array(short).max(10),
+});
+
+export const TextSection = z.object({
+  type: z.literal("text"),
+  label: short,
+  html,
+});
+
+export const DatedItem = z.object({
+  id,
+  title: short,
+  org: short,
+  start: short,
+  end: short,
+  html,
+});
+
+export const DatedSection = z.object({
+  type: z.literal("dated"),
+  label: short,
+  items: z.array(DatedItem).max(50),
+});
+
+export const SkillItem = z.object({
+  id,
+  name: short,
+  level: z.number().int().min(0).max(5),
+});
+
+export const SkillsSection = z.object({
+  type: z.literal("skills"),
+  label: short,
+  items: z.array(SkillItem).max(100),
+});
+
+export const Section = z.discriminatedUnion("type", [
+  ProfileSection,
+  TextSection,
+  DatedSection,
+  SkillsSection,
+]);
+
+const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+
+export const StyleTokens = z.object({
+  accent: color,
+  text: color,
+  background: color,
+  font: z.string().max(100),
+});
+
+export const CvDoc = z
+  .object({
+    template: z.string().max(50),
+    style: StyleTokens.partial(),
+    layout: z.object({ main: z.array(id), side: z.array(id) }),
+    sections: z.record(id, Section),
+  })
+  .refine(
+    (d) => [...d.layout.main, ...d.layout.side].every((k) => k in d.sections),
+    "layout lists a section that does not exist",
+  );
+
+export const CvPatchable = z.object({
+  title: z.string().min(1).max(200),
+  doc: CvDoc,
+});
+
+export type ProfileSection = z.infer<typeof ProfileSection>;
+export type TextSection = z.infer<typeof TextSection>;
+export type DatedSection = z.infer<typeof DatedSection>;
+export type DatedItem = z.infer<typeof DatedItem>;
+export type SkillsSection = z.infer<typeof SkillsSection>;
+export type Section = z.infer<typeof Section>;
+export type StyleTokens = z.infer<typeof StyleTokens>;
+export type CvDoc = z.infer<typeof CvDoc>;
+
+export const AI_TASKS = ["summary", "improve", "proofread", "skills"] as const;
+export type AiTask = (typeof AI_TASKS)[number];
+
+export function starterDoc(): CvDoc {
+  return {
+    template: "classic",
+    style: {},
+    layout: { main: ["summary", "experience", "education"], side: ["profile", "skills"] },
+    sections: {
+      profile: {
+        type: "profile",
+        fullName: "Your Name",
+        headline: "Your headline",
+        email: "",
+        phone: "",
+        location: "",
+        links: [],
+      },
+      summary: { type: "text", label: "Summary", html: "<p>A short summary about you.</p>" },
+      experience: { type: "dated", label: "Experience", items: [] },
+      education: { type: "dated", label: "Education", items: [] },
+      skills: { type: "skills", label: "Skills", items: [] },
+    },
+  };
+}

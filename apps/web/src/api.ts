@@ -1,0 +1,56 @@
+import type { AiTask, CvDoc } from "@cv/schema";
+import { createAuthClient } from "better-auth/react";
+
+export const authClient = createAuthClient();
+
+export type CvSummary = { id: string; title: string; updatedAt: string };
+export type Cv = CvSummary & { doc: CvDoc };
+export type Version = { id: string; reason: string; createdAt: string };
+
+async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(path, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...init.headers },
+  });
+  if (!res.ok) throw new Error(`${init.method ?? "GET"} ${path}: ${res.status}`);
+  return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+export const api = {
+  list: () => call<CvSummary[]>("/api/cvs"),
+  create: (title: string) =>
+    call<Cv>("/api/cvs", { method: "POST", body: JSON.stringify({ title }) }),
+  get: (id: string) => call<Cv>(`/api/cvs/${id}`),
+  patch: (id: string, patch: unknown) =>
+    call<Cv>(`/api/cvs/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/merge-patch+json" },
+      body: JSON.stringify(patch),
+    }),
+  remove: (id: string) => call<void>(`/api/cvs/${id}`, { method: "DELETE" }),
+  versions: (id: string) => call<Version[]>(`/api/cvs/${id}/versions`),
+  restore: (id: string, versionId: string) =>
+    call<Cv>(`/api/cvs/${id}/versions/${versionId}/restore`, { method: "POST" }),
+  pdfUrl: (id: string) => `/api/cvs/${id}/pdf`,
+};
+
+/** Streams the AI suggestion, calling onText with the text so far. */
+export async function suggest(
+  body: { task: AiTask; text: string; context?: string },
+  onText: (soFar: string) => void,
+  signal: AbortSignal,
+): Promise<string> {
+  const res = await fetch("/api/ai/suggest", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!res.ok || !res.body) throw new Error(`AI request failed: ${res.status}`);
+  let text = "";
+  for await (const chunk of res.body.pipeThrough(new TextDecoderStream())) {
+    text += chunk;
+    onText(text);
+  }
+  return text;
+}

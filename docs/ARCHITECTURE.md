@@ -1,0 +1,206 @@
+# CV Editor: architecture
+
+A web app for writing a CV, choosing a template, getting AI help with the text, and
+downloading a PDF. One person edits one CV at a time; there is no real-time
+collaboration.
+
+## 1. Tech stack
+
+| Layer         | Choice                                                   | Why                                                                                                                                                                       |
+| ------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Language      | TypeScript everywhere, Node 24                           | One language for the browser, the API and the shared packages. Node 24 runs `.ts` files directly (type stripping), so the API and the shared packages need no build step. |
+| Monorepo      | pnpm workspaces + Turborepo                              | pnpm links the workspace packages; Turborepo runs `lint`, `typecheck`, `test`, `build` in dependency order and caches the results.                                        |
+| Frontend      | React 19, Vite, React Router, TanStack Query             | Vite for a fast dev server and build. TanStack Query holds server state (CV list, saves); the CV being edited is plain React state. No global store is needed.            |
+| Rich text     | TipTap (ProseMirror)                                     | Gives clean, predictable HTML for descriptions; HTML in equals HTML out, so a save does not change the text by re-encoding it.                                            |
+| CV rendering  | `@cv/render`: plain functions that return an HTML string | The same function feeds the in-browser preview (a sandboxed `<iframe srcdoc>`) and the server PDF. What you see is what you print.                                        |
+| Backend       | Hono on Node (`@hono/node-server`)                       | Small, standards-based (`Request`/`Response`), built-in streaming helpers.                                                                                                |
+| Validation    | zod (`@cv/schema`)                                       | One schema shared by the browser and the API; the API validates every write.                                                                                              |
+| Database      | PostgreSQL 17 + Drizzle ORM / drizzle-kit                | A CV is one JSON document, stored as `jsonb`; relational tables for users, sessions and versions. Drizzle gives typed queries and SQL migrations checked into git.        |
+| Auth          | Better Auth (email + password to start)                  | Runs inside the API, stores its tables in our Postgres via the Drizzle adapter, cookie sessions. Social logins are a config change.                                       |
+| AI            | Anthropic SDK, `claude-opus-5-6`, streaming              | One endpoint, one model; text streams to the browser as it is written.                                                                                                    |
+| PDF           | Playwright (Chromium) `page.pdf()`                       | Prints the exact HTML the preview shows.                                                                                                                                  |
+| Lint / format | Biome                                                    | One fast tool for both.                                                                                                                                                   |
+| Tests         | Vitest                                                   | Unit tests per package; API tests against a real Postgres in CI.                                                                                                          |
+| CI            | GitHub Actions                                           | Lint, typecheck, test (with a Postgres service), build on every push and pull request.                                                                                    |
+| Local infra   | Docker Compose (Postgres only)                           | `docker compose up -d` and you have a database.                                                                                                                           |
+
+## 2. Repository layout
+
+```
+cv-editor/
+├─ apps/
+│  ├─ web/            React app (Vite). Dashboard, editor, preview, AI panel.
+│  └─ api/            Hono server. Auth, CV CRUD, versions, AI stream, PDF.
+├─ packages/
+│  ├─ schema/         @cv/schema: zod model of a CV, defaults, JSON merge patch.
+│  ├─ render/         @cv/render: templates and renderCv(cv) -> HTML string.
+│  └─ db/             @cv/db: Drizzle schema, client, migrations.
+├─ docs/              This document.
+├─ .github/workflows/ ci.yml
+├─ docker-compose.yml Postgres for local development.
+├─ turbo.json, pnpm-workspace.yaml, biome.json, tsconfig.base.json
+└─ .env.example
+```
+
+Workspace packages export their TypeScript source directly (no `dist/`). Vite, Vitest
+and Node 24 all read it as is. Only `apps/web` has a build step.
+
+## 3. Components
+
+```
+ Browser (apps/web)
+ ┌──────────────────────────────────────────────────────────────┐
+ │ Editor form ──► CV state ──► renderCv() ──► <iframe srcdoc>  │
+ │      │              │                                        │
+ │      │      debounced JSON merge patch (1 s)                 │
+ │      ▼              ▼                                        │
+ │ AI panel        TanStack Query                               │
+ └──────┬──────────────┬────────────────────────────────────────┘
+        │ fetch stream │ fetch (cookies)
+ ┌──────▼──────────────▼────────────────────────────────────────┐
+ │ apps/api (Hono)                                              │
+ │  /api/auth/*  Better Auth                                    │
+ │  /api/cvs/*   CRUD, merge-patch save, versions, restore      │
+ │  /api/cvs/:id/pdf   renderCv() ──► Chromium ──► PDF          │
+ │  /api/ai/suggest    Anthropic stream ──► text stream         │
+ └──────┬───────────────────────────────────────┬───────────────┘
+        │ Drizzle                               │ HTTPS
+ ┌──────▼──────────┐                    ┌───────▼─────────┐
+ │ PostgreSQL      │                    │ Claude API      │
+ │ users, sessions │                    └─────────────────┘
+ │ cvs (jsonb)     │
+ │ cv_versions     │
+ └─────────────────┘
+```
+
+In development Vite proxies `/api` to the API, so the browser sees one origin and the
+auth cookie just works. In production the API serves the built web app from the same
+origin (`WEB_DIST`), so there is no CORS to configure and one container to deploy.
+
+## 4. Data model
+
+### The CV document (`@cv/schema`)
+
+A CV is one JSON document. Sections are keyed by id; two ordered lists say which
+sections appear in the main column and which in the sidebar.
+
+```ts
+type CvDoc = {
+  template: string;                       // "classic" | "split"
+  style: { accent?: string; text?: string; background?: string; font?: string };
+  layout: { main: string[]; side: string[] };
+  sections: Record<string, Section>;
+};
+
+type Section =
+  | { type: "profile"; fullName; headline; email; phone; location; links: string[] }
+  | { type: "text";    label; html }
+  | { type: "dated";   label; items: { id; title; org; start; end; html }[] }
+  | { type: "skills";  label; items: { id; name; level: 0..5 }[] };
+```
+
+- Templates are data plus a render function. A template supplies default style tokens;
+  `doc.style` holds only what the user changed, so **switching template keeps the user's
+  colours and font**.
+- Rich text fields (`html`) are sanitised on the server with an allow-list of tags
+  (`p, ul, ol, li, strong, em, a, br`).
+
+### Tables (`@cv/db`)
+
+| Table                                        | Columns                                                                | Notes           |
+| -------------------------------------------- | ---------------------------------------------------------------------- | --------------- |
+| `user`, `session`, `account`, `verification` | as Better Auth defines them                                            | Auth only.      |
+| `cvs`                                        | `id uuid`, `user_id`, `title`, `doc jsonb`, `created_at`, `updated_at` | One row per CV. |
+| `cv_versions`                                | `id uuid`, `cv_id`, `doc jsonb`, `reason`, `created_at`                | Snapshots.      |
+
+Snapshot policy: before a save, if the newest snapshot is older than 10 minutes, the
+current document is copied to `cv_versions`. A restore also snapshots first, so it can
+be undone.
+
+## 5. API
+
+All routes except `/health` and `/api/auth/*` need a session. Every CV query is scoped
+to the signed-in user.
+
+| Method | Path                                       | Body / result                                                              |
+| ------ | ------------------------------------------ | -------------------------------------------------------------------------- |
+| GET    | `/health`                                  | `{ ok: true }`                                                             |
+| *      | `/api/auth/*`                              | Better Auth (sign up, sign in, sign out, session)                          |
+| GET    | `/api/cvs`                                 | `[{ id, title, updatedAt }]`                                               |
+| POST   | `/api/cvs`                                 | `{ title }` → new CV with a starter document                               |
+| GET    | `/api/cvs/:id`                             | `{ id, title, doc, updatedAt }`                                            |
+| PATCH  | `/api/cvs/:id`                             | JSON merge patch (RFC 7386) on `{ title, doc }`; result validated with zod |
+| DELETE | `/api/cvs/:id`                             | 204                                                                        |
+| GET    | `/api/cvs/:id/versions`                    | `[{ id, reason, createdAt }]`                                              |
+| POST   | `/api/cvs/:id/versions/:versionId/restore` | restored CV                                                                |
+| GET    | `/api/cvs/:id/pdf`                         | `application/pdf`                                                          |
+| POST   | `/api/ai/suggest`                          | `{ task, text, context? }` → streamed `text/plain`                         |
+
+**Saving.** The editor sends only what changed, as a merge patch, one second after the
+user stops typing. Arrays are replaced whole (that is how merge patch works), which is
+fine because a section's item list is small.
+
+## 6. AI
+
+One streaming endpoint, `POST /api/ai/suggest`, with a fixed set of tasks:
+
+| Task        | Input                                   | Output                                                         |
+| ----------- | --------------------------------------- | -------------------------------------------------------------- |
+| `summary`   | the CV's profile and experience as text | a 3–4 sentence professional summary                            |
+| `improve`   | one description                         | the same content, clearer and with stronger verbs              |
+| `proofread` | one description                         | the text with spelling and grammar fixed, nothing else changed |
+| `skills`    | the CV as text                          | a comma-separated list of relevant skills                      |
+
+- Model `claude-opus-5-6`, adaptive thinking (always on for this model), `effort: "medium"`.
+  The user reads the result in the AI panel and chooses **Insert**; nothing is written
+  to the CV without that click.
+- Server-side refusal fallback is on (`fallbacks: "default"`), so a declined request is
+  retried by the API on a suitable model inside the same call.
+- The API streams plain text (`streamText`); if the browser disconnects, the Anthropic
+  request is aborted.
+- Claude Opus 5.6 requires the organisation's 30-day data retention setting; under zero
+  data retention, switch the model constant to `claude-opus-5-5`.
+- Credentials: `ANTHROPIC_API_KEY` in the API's environment (a secret in CI and in the
+  host). On a developer machine `ant auth login` works instead of a key.
+
+## 7. PDF
+
+`GET /api/cvs/:id/pdf` renders the CV with `renderCv()`, loads it into Chromium with
+`page.setContent()` and returns `page.pdf({ format: "A4", printBackground: true })`.
+One browser is launched on first use and reused; each request gets its own page.
+The host needs Chromium (`pnpm --filter @cv/api exec playwright install --with-deps chromium`,
+or the Playwright Docker image).
+
+## 8. CI pipeline (`.github/workflows/ci.yml`)
+
+Runs on pushes to `main` and on pull requests; a newer push cancels the older run.
+
+1. Check out, set up pnpm and Node 24 with the pnpm store cached.
+2. `pnpm install --frozen-lockfile`
+3. `pnpm biome ci .` (lint + format check)
+4. `pnpm turbo typecheck`
+5. `pnpm --filter @cv/db migrate` against a Postgres 17 service container
+6. `pnpm turbo test` (API tests use that database)
+7. `pnpm turbo build`
+
+Deployment is a separate job to add once the host is chosen (see below).
+
+## 9. Deployment options
+
+The app is one Node process (API + built web app) plus Postgres. Any of these work:
+
+| Option                                                                              | Fit                                                                                                |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Fly.io / Railway / Render (Docker) + managed Postgres                               | Simplest. One container from the Playwright base image; deploy job runs on `main` after CI passes. |
+| A VPS with Docker Compose                                                           | Cheapest; you run Postgres and backups yourself.                                                   |
+| Split: web on a static host (Vercel, Netlify, Cloudflare Pages), API in a container | Only if you need the web app on a CDN; needs CORS and cross-site cookies.                          |
+
+## 10. Roadmap
+
+1. **This scaffold**: auth, CV CRUD, editor with live preview, autosave, two templates,
+   AI suggestions, PDF, versions, CI.
+2. Template picker and style controls (accent colour, font) in the editor UI.
+3. Drag-and-drop section ordering between main column and sidebar.
+4. Import an existing CV (PDF/DOCX → text → Claude structured output → `CvDoc`).
+5. Public share link (read-only rendered HTML), Word export.
+6. Rate limits and usage caps on the AI endpoint before opening sign-ups.
