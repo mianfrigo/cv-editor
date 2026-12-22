@@ -28,13 +28,14 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { api, type Cv } from "../api.ts";
 import { tokens } from "../theme.ts";
-import { dotted, Loading, PageFrame, ToolButton, UserMenu, Window } from "../ui.tsx";
+import { dotted, Loading, PageFrame, pagePx, ToolButton, UserMenu, Window } from "../ui.tsx";
 import { Inspector } from "./Inspector.tsx";
 import { PdfPreview } from "./PdfPreview.tsx";
 import { type Preset, SectionRail } from "./SectionRail.tsx";
 import { TemplatePicker } from "./TemplatePicker.tsx";
 import { cvToText } from "./text.ts";
 import type { EditSection, Of, State } from "./types.ts";
+import { stepZoom, ZoomBar } from "./ZoomBar.tsx";
 
 export function Editor() {
   const { id = "" } = useParams();
@@ -85,6 +86,9 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   const [selected, setSelected] = useState<string>();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  // undefined = fit the width; `fit` is that scale, as last measured.
+  const [zoom, setZoom] = useState<number>();
+  const [fit, setFit] = useState(0.78);
   const [navMenu, setNavMenu] = useState<HTMLElement | null>(null);
   const [panelOpen, setPanelOpen] = useState(true);
   const [savedAt, setSavedAt] = useState(() => Date.parse(cv.updatedAt) || Date.now());
@@ -470,51 +474,84 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           }}
           onAdd={addSection}
         />
-        <Box
-          component="section"
-          aria-label="Preview"
-          sx={[
-            { overflow: "auto", py: 3, px: { xs: 1.5, md: 3 }, minHeight: { xs: 480, lg: 0 } },
-            dotted,
-          ]}
-        >
-          <Box sx={{ maxWidth: 620, mx: "auto" }}>
-            <Box sx={{ display: "flex", alignItems: "center", mb: 1.25, minHeight: 36 }}>
-              <Typography sx={{ fontWeight: 800, flex: 1 }}>
-                Page 1{" "}
-                <Box component="span" sx={{ color: "text.secondary", fontWeight: 600 }}>
-                  · {paper.label} · {+(paper.w / 10).toFixed(1)} × {+(paper.h / 10).toFixed(1)} cm
-                </Box>
-              </Typography>
-              <Tooltip title="Duplicate section">
-                <span>
-                  <ToolButton
-                    aria-label="Duplicate section"
-                    size="small"
-                    disabled={!canEditSection}
-                    onClick={duplicateSection}
-                    sx={{ width: 34, height: 34, mr: 1 }}
-                  >
-                    <ContentCopyOutlined fontSize="small" />
-                  </ToolButton>
-                </span>
-              </Tooltip>
-              <Tooltip title="Delete section">
-                <span>
-                  <ToolButton
-                    aria-label="Delete section"
-                    size="small"
-                    disabled={!canEditSection}
-                    onClick={deleteSection}
-                    sx={{ width: 34, height: 34 }}
-                  >
-                    <DeleteOutlined fontSize="small" />
-                  </ToolButton>
-                </span>
-              </Tooltip>
+        <Box sx={{ position: "relative", minHeight: 0, display: "flex", flexDirection: "column" }}>
+          <Box
+            component="section"
+            aria-label="Preview"
+            sx={[
+              {
+                flex: 1,
+                overflow: "auto",
+                pt: 3,
+                pb: 10,
+                px: { xs: 1.5, md: 3 },
+                minHeight: { xs: 480, lg: 0 },
+                display: "flex",
+                justifyContent: "safe center",
+                alignItems: "flex-start",
+              },
+              dotted,
+            ]}
+          >
+            <Box
+              sx={
+                zoom === undefined
+                  ? { width: "100%", maxWidth: 620 }
+                  : {
+                      width: Math.max(340, pagePx(state.doc.style.pageSize).w * zoom),
+                      flex: "none",
+                    }
+              }
+            >
+              <Box sx={{ display: "flex", alignItems: "center", mb: 1.25, minHeight: 36 }}>
+                <Typography sx={{ fontWeight: 800, flex: 1 }}>
+                  Page 1{" "}
+                  <Box component="span" sx={{ color: "text.secondary", fontWeight: 600 }}>
+                    · {paper.label} · {+(paper.w / 10).toFixed(1)} × {+(paper.h / 10).toFixed(1)} cm
+                  </Box>
+                </Typography>
+                <Tooltip title="Duplicate section">
+                  <span>
+                    <ToolButton
+                      aria-label="Duplicate section"
+                      size="small"
+                      disabled={!canEditSection}
+                      onClick={duplicateSection}
+                      sx={{ width: 34, height: 34, mr: 1 }}
+                    >
+                      <ContentCopyOutlined fontSize="small" />
+                    </ToolButton>
+                  </span>
+                </Tooltip>
+                <Tooltip title="Delete section">
+                  <span>
+                    <ToolButton
+                      aria-label="Delete section"
+                      size="small"
+                      disabled={!canEditSection}
+                      onClick={deleteSection}
+                      sx={{ width: 34, height: 34 }}
+                    >
+                      <DeleteOutlined fontSize="small" />
+                    </ToolButton>
+                  </span>
+                </Tooltip>
+              </Box>
+              <PageFrame
+                html={preview}
+                title="CV preview"
+                size={state.doc.style.pageSize}
+                zoom={zoom}
+                onFit={setFit}
+              />
             </Box>
-            <PageFrame html={preview} title="CV preview" size={state.doc.style.pageSize} />
           </Box>
+          <ZoomBar
+            value={zoom ?? fit}
+            fitted={zoom === undefined}
+            onStep={(dir) => setZoom(stepZoom(zoom ?? fit, dir))}
+            onFit={() => setZoom(undefined)}
+          />
         </Box>
         {panelOpen && (
           <Inspector

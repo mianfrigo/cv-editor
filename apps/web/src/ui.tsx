@@ -11,7 +11,7 @@ import {
   Typography,
 } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { authClient } from "./api.ts";
 import { tokens } from "./theme.ts";
@@ -163,6 +163,10 @@ export function PageFrame(props: {
   thumb?: boolean;
   pad?: number;
   size?: PageSize;
+  /** Show at this scale (1 = real size) instead of fitting the width. */
+  zoom?: number;
+  /** Told the fit-to-width scale whenever it changes and no zoom is set. */
+  onFit?: (scale: number) => void;
 }) {
   const { w: PW, h: PH } = pagePx(props.size);
   const box = useRef<HTMLDivElement>(null);
@@ -178,7 +182,12 @@ export function PageFrame(props: {
     return () => ro.disconnect();
   }, []);
 
-  const scale = width ? Math.min(1, (width - 2 * (props.pad ?? 0)) / PW) : 0.5;
+  const fit = width ? Math.min(1, (width - 2 * (props.pad ?? 0)) / PW) : 0.5;
+  const scale = props.zoom ?? fit;
+  const { zoom, onFit } = props;
+  useEffect(() => {
+    if (zoom === undefined && width) onFit?.(fit);
+  }, [fit, width, zoom, onFit]);
   const h = props.thumb ? PH : height;
   return (
     <Box ref={box} sx={{ width: "100%" }}>
