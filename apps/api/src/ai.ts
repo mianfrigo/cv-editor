@@ -44,7 +44,8 @@ export const aiRoutes = new Hono<AuthEnv>()
     client ??= new Anthropic();
     const stream = client.beta.messages.stream({
       model: MODEL,
-      max_tokens: 16000,
+      // Thinking counts too. CV text is short (input is capped at 20k characters), so this is generous.
+      max_tokens: 8000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       output_config: { effort: "medium" },
@@ -71,6 +72,7 @@ export const aiRoutes = new Hono<AuthEnv>()
         const message = await stream.finalMessage();
         if (message.stop_reason === "refusal")
           await out.write("\n[The assistant declined this request.]");
+        if (message.stop_reason === "max_tokens") await out.write("\n[The reply was cut off.]");
       },
       async (err, out) => {
         console.error("ai/suggest failed", err);
