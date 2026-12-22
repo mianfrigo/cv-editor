@@ -8,11 +8,11 @@ shipped code or the capture, **[I]** inferred, **[?]** unknown.
 
 ## Evidence
 
-| Item | Value |
-|---|---|
-| Browser capture of `app.visualcv.com/signup` and `/login` (complete) | `ev_8eef42c4a1cd2397cdcf693979e33e79beaa61561ea704fc5951e05948f0d540` |
-| REA JavaScript analysis (partial, see Limits) | `ev_1c50355d96884265c258151dfbcf2986e3e9f9a12ed66c5c5ed0f729b268b34a` |
-| Main bundle `build/app.099f96763242efd22964.js` (5.0 MB) | sha256 `32a3f4d1d97b9903d0a32635ae7a408f2ee86b7856322d3acf8df75223961948` |
+| Item                                                                 | Value                                                                     |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Browser capture of `app.visualcv.com/signup` and `/login` (complete) | `ev_8eef42c4a1cd2397cdcf693979e33e79beaa61561ea704fc5951e05948f0d540`     |
+| REA JavaScript analysis (partial, see Limits)                        | `ev_1c50355d96884265c258151dfbcf2986e3e9f9a12ed66c5c5ed0f729b268b34a`     |
+| Main bundle `build/app.099f96763242efd22964.js` (5.0 MB)             | sha256 `32a3f4d1d97b9903d0a32635ae7a408f2ee86b7856322d3acf8df75223961948` |
 
 ## 1. Architecture
 
@@ -48,13 +48,13 @@ shipped code or the capture, **[I]** inferred, **[?]** unknown.
 
 ## 3. Ways to create a CV
 
-| Path | Client route | Backend call |
-|---|---|---|
-| Blank CV | `/resumes/new` | `POST cvs {cv}` |
-| From a sample | `/resumes/new/samples` | `GET samples/popular`, `POST samples/search_by_query`, `POST samples/:id/import {style}` |
-| Copy an existing CV | `/resumes/new/copy` | `POST cvs/:id/duplicate` |
-| Import a PDF or LinkedIn export | `/onboarding/import-resume` | upload to `parsings`, poll `GET parsings/:id?cv_id=` until `status:"finished"`, then `POST parsings/:id/finish {cv_id}` |
-| AI-written for a target role | `/resumes/new/target-role`, `/onboarding/create-resume` | AI pipeline (section 5) |
+| Path                            | Client route                                            | Backend call                                                                                                            |
+| ------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Blank CV                        | `/resumes/new`                                          | `POST cvs {cv}`                                                                                                         |
+| From a sample                   | `/resumes/new/samples`                                  | `GET samples/popular`, `POST samples/search_by_query`, `POST samples/:id/import {style}`                                |
+| Copy an existing CV             | `/resumes/new/copy`                                     | `POST cvs/:id/duplicate`                                                                                                |
+| Import a PDF or LinkedIn export | `/onboarding/import-resume`                             | upload to `parsings`, poll `GET parsings/:id?cv_id=` until `status:"finished"`, then `POST parsings/:id/finish {cv_id}` |
+| AI-written for a target role    | `/resumes/new/target-role`, `/onboarding/create-resume` | AI pipeline (section 5)                                                                                                 |
 
 For uploads to `parsings`, the client polls in the background with an `AbortSignal`. **[?]** The
 parser that runs on the server is not visible in the client.
@@ -152,6 +152,7 @@ afterwards through Version History.
 `x-aws-waf-token` header.
 
 **Endpoints REA grouped from the session:**
+
 - `GET /app/user`, `/app/cvs`, `/app/assets`, `/app/journal_entries` — loaded when the editor opens
 - `GET /app/cvs/{id}`
 - `PATCH /app/cvs/{id}` (3 calls)
@@ -161,6 +162,7 @@ afterwards through Version History.
 **The CV object as returned.** **[O]** Top-level fields: `id, name, url, theme, style{@...}, sections,
 main_order, side_order, published, indexable, downloadable, exportable, publishable, watermarked,
 views, timestamps`. The sections:
+
 - `profile.content`: `full_name, headline, email, phone, location, thumb, websites[]`
 - `summary.content.description`: HTML
 - `positions.contents[]` and `degrees.contents[]`: `title, organization, organization_url,
@@ -171,7 +173,8 @@ views, timestamps`. The sections:
 - `main_order` / `side_order` list the section keys and set where each section sits on the page
 
 **How saves work.** There are two kinds of PATCH, which corrects section 4:
-- **[O]** A text edit sends the *entire* CV object, with all metadata and every section.
+
+- **[O]** A text edit sends the _entire_ CV object, with all metadata and every section.
 - **[O]** A template change sends only `{cv: {id, theme, style}}`.
 - **[O]** Switching template **replaces the user's colours with the new template's defaults.** Our
   test switched Quartz → Summit → Quartz, and the custom colours were lost. Switching back does
@@ -183,11 +186,13 @@ views, timestamps`. The sections:
 **AI ("Improve with AI" on the Profile summary).** **[O]** It sent
 `POST /app/suggestions {suggestion: {task: "generate_summary", entry: <3.8 KB plain-text digest of
 the CV>}}`.
+
 - The reply is typed `text/event-stream` but arrives as **raw text chunks, not SSE `data:`
   frames**. The client simply adds the chunks together.
 - The editor then offers **Discard / Regenerate / Accept**. Discard sends no request.
 
 **Versions.** **[O]**
+
 - `GET /versions` returns `[{id, snapshot_at, created_at}]`.
 - Opening one goes to the route `/cvs/{id}/history/{versionId}` and calls
   `GET /versions/{versionId}`, which returns a full CV object.
@@ -201,6 +206,7 @@ the CV>}}`.
 renderer is still unobserved.
 
 **Not covered in the session.**
+
 - The automated headline edit did not save; typing into that field from Playwright did not stick.
   The save mechanism is still shown by the PATCH that the TinyMCE field triggered.
 - REA's own scripted browser mode (`capture-browser-scenario` in connect mode) failed with an

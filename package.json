@@ -14,7 +14,8 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "db:generate": "pnpm --filter @cv/db generate",
-    "db:migrate": "pnpm --filter @cv/db migrate"
+    "db:migrate": "pnpm --filter @cv/db migrate",
+    "db:seed": "pnpm --filter @cv/api seed"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
