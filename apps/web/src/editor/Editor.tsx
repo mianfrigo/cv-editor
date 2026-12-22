@@ -9,6 +9,7 @@ import HistoryIcon from "@mui/icons-material/History";
 import MenuIcon from "@mui/icons-material/Menu";
 import Redo from "@mui/icons-material/Redo";
 import Undo from "@mui/icons-material/Undo";
+import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import {
   Alert,
   AppBar,
@@ -29,6 +30,7 @@ import { api, type Cv } from "../api.ts";
 import { tokens } from "../theme.ts";
 import { dotted, Loading, PageFrame, ToolButton, UserMenu, Window } from "../ui.tsx";
 import { Inspector } from "./Inspector.tsx";
+import { PdfPreview } from "./PdfPreview.tsx";
 import { type Preset, SectionRail } from "./SectionRail.tsx";
 import { TemplatePicker } from "./TemplatePicker.tsx";
 import { cvToText } from "./text.ts";
@@ -82,6 +84,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   const [status, setStatus] = useState<"saved" | "saving" | "error">("saved");
   const [selected, setSelected] = useState<string>();
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [navMenu, setNavMenu] = useState<HTMLElement | null>(null);
   const [panelOpen, setPanelOpen] = useState(true);
   const [savedAt, setSavedAt] = useState(() => Date.parse(cv.updatedAt) || Date.now());
@@ -349,6 +352,22 @@ function LoadedEditor({ cv }: { cv: Cv }) {
               });
               setPickerOpen(false);
             }}
+          />
+          <Button
+            variant="outlined"
+            color="secondary"
+            startIcon={<VisibilityOutlined />}
+            onClick={() => setPreviewOpen(true)}
+            sx={{ borderColor: tokens.navy, borderWidth: 1.5, "&:hover": { borderWidth: 1.5 } }}
+          >
+            Preview
+          </Button>
+          <PdfPreview
+            open={previewOpen}
+            id={cv.id}
+            title={state.title}
+            doc={state.doc}
+            onClose={() => setPreviewOpen(false)}
           />
           <TextField
             select

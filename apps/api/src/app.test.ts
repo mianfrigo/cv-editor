@@ -42,6 +42,16 @@ describe.skipIf(!hasDb)("cvs", () => {
     expect((await app.request("/api/cvs")).status).toBe(401);
   });
 
+  test("the PDF preview needs a session, an owned CV and a valid document", async () => {
+    const url = "/api/cvs/00000000-0000-4000-8000-000000000000/pdf";
+    const post = (body: unknown) => ({ method: "POST", body: JSON.stringify(body) });
+    expect((await app.request(url, post({}))).status).toBe(401);
+    expect((await as(url, post({}))).status).toBe(404);
+    const created = await json<CvJson>(await as("/api/cvs", { method: "POST", body: "{}" }));
+    const mine = `/api/cvs/${created.id}/pdf`;
+    expect((await as(mine, post({ title: "x", doc: { template: "classic" } }))).status).toBe(400);
+  });
+
   test("create, patch, sanitise, version, restore, isolate", async () => {
     const created = await json<CvJson>(await as("/api/cvs", { method: "POST", body: "{}" }));
     expect(created.doc.template).toBe("classic");
