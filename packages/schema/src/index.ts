@@ -99,6 +99,7 @@ export type ProfileSection = z.infer<typeof ProfileSection>;
 export type TextSection = z.infer<typeof TextSection>;
 export type DatedSection = z.infer<typeof DatedSection>;
 export type DatedItem = z.infer<typeof DatedItem>;
+export type SkillItem = z.infer<typeof SkillItem>;
 export type SkillsSection = z.infer<typeof SkillsSection>;
 export type Section = z.infer<typeof Section>;
 export type StyleTokens = z.infer<typeof StyleTokens>;

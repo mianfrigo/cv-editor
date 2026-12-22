@@ -1,13 +1,8 @@
-import type { CvDoc, Section, StyleTokens } from "@cv/schema";
+import type { CvDoc, Section, SkillItem } from "@cv/schema";
 
-/** A template is data: default style tokens, a column layout and its CSS. */
-export type Template = {
-  id: string;
-  name: string;
-  columns: "single" | "split";
-  defaults: StyleTokens;
-  css: string;
-};
+import { getTemplate, type Template, templates } from "./templates.ts";
+
+export { getTemplate, type Template, templates };
 
 const base = `
 * { box-sizing: border-box; }
@@ -29,56 +24,35 @@ section { margin-bottom: 16px; break-inside: avoid; }
 .skills { list-style: none; padding: 0; margin: 0; }
 .skills li { display: flex; justify-content: space-between; margin-bottom: 4px; }
 .dots { color: var(--accent); letter-spacing: 2px; }
+.skills.bars li { align-items: center; gap: 10px; }
+.bar { display: block; flex: none; width: 38%; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 14%, transparent); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
 a { color: inherit; }
 `;
-
-export const templates: Template[] = [
-  {
-    id: "classic",
-    name: "Classic",
-    columns: "single",
-    defaults: { accent: "#1f5f8b", text: "#1d1d1f", background: "#ffffff", font: "Georgia, serif" },
-    css: `
-.profile { border-bottom: 2px solid var(--accent); padding-bottom: 10px; }
-.profile .contact { display: flex; flex-wrap: wrap; gap: 4px 16px; }`,
-  },
-  {
-    id: "split",
-    name: "Split",
-    columns: "split",
-    defaults: {
-      accent: "#0f766e",
-      text: "#1f2937",
-      background: "#ffffff",
-      font: "'Segoe UI', Helvetica, Arial, sans-serif",
-    },
-    css: `
-.page { display: grid; grid-template-columns: 68mm 1fr; padding: 0; }
-.side { background: color-mix(in srgb, var(--accent) 10%, var(--background)); padding: 16mm 8mm; }
-.main { padding: 16mm 12mm; }`,
-  },
-];
-
-export function getTemplate(id: string): Template {
-  return templates.find((t) => t.id === id) ?? (templates[0] as Template);
-}
 
 /** Render a CV to a complete HTML document. Used by the browser preview and the PDF. */
 export function renderCv(doc: CvDoc, title = "CV"): string {
   const t = getTemplate(doc.template);
   const style = { ...t.defaults, ...doc.style };
-  const vars = `:root{--accent:${style.accent};--text:${style.text};--background:${style.background};--font:${style.font};--size:${style.fontSize ?? 14}px;}`;
+  const vars = `:root{--accent:${style.accent};--text:${style.text};--background:${style.background};--font:${style.font};--size:${style.fontSize ?? 14}px;--on-accent:${onAccent(style.accent)};}`;
   const list = (keys: string[]) =>
-    keys.map((k) => (doc.sections[k] ? tag(k, renderSection(doc.sections[k])) : "")).join("");
+    keys.map((k) => (doc.sections[k] ? tag(k, renderSection(doc.sections[k], t)) : "")).join("");
 
-  const body =
-    t.columns === "split"
-      ? `<aside class="side">${list(doc.layout.side)}</aside><main class="main">${list(doc.layout.main)}</main>`
-      : list([
-          ...doc.layout.side.filter((k) => doc.sections[k]?.type === "profile"),
-          ...doc.layout.main,
-          ...doc.layout.side.filter((k) => doc.sections[k]?.type !== "profile"),
-        ]);
+  const isProfile = (k: string) => doc.sections[k]?.type === "profile";
+  const all = [...doc.layout.side, ...doc.layout.main];
+  let body: string;
+  if (t.columns === "split") {
+    body = `<aside class="side">${list(doc.layout.side)}</aside><main class="main">${list(doc.layout.main)}</main>`;
+  } else if (t.columns === "banner") {
+    // Profile goes in the header wherever it was placed; the rest keeps its column.
+    body = `<header class="banner">${list(all.filter(isProfile))}</header><div class="cols"><main class="main">${list(doc.layout.main.filter((k) => !isProfile(k)))}</main><aside class="side">${list(doc.layout.side.filter((k) => !isProfile(k)))}</aside></div>`;
+  } else {
+    body = list([
+      ...doc.layout.side.filter(isProfile),
+      ...doc.layout.main,
+      ...doc.layout.side.filter((k) => !isProfile(k)),
+    ]);
+  }
 
   return `<!doctype html><html lang="${doc.language ?? "en"}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${vars}${base}${t.css}</style></head><body><div class="page">${body}</div></body></html>`;
 }
@@ -88,7 +62,7 @@ function tag(key: string, html: string): string {
   return html.replace("<section", `<section data-s="${esc(key)}"`);
 }
 
-function renderSection(s: Section): string {
+function renderSection(s: Section, t: Template): string {
   switch (s.type) {
     case "profile": {
       const contact = [s.email, s.phone, s.location, ...s.links].filter(Boolean);
@@ -106,11 +80,8 @@ function renderSection(s: Section): string {
         .join("")}</section>`;
     case "skills":
       if (s.items.length === 0) return "";
-      return `<section><h2>${esc(s.label)}</h2><ul class="skills">${s.items
-        .map(
-          (i) =>
-            `<li><span>${esc(i.name)}</span><span class="dots" aria-label="${i.level} of 5">${"●".repeat(i.level)}${"○".repeat(5 - i.level)}</span></li>`,
-        )
+      return `<section><h2>${esc(s.label)}</h2><ul class="skills ${t.skills}">${s.items
+        .map((i) => skill(i, t.skills))
         .join("")}</ul></section>`;
   }
 }
@@ -120,4 +91,24 @@ function esc(s: string): string {
     /[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string,
   );
+}
+
+function skill(i: SkillItem, mode: Template["skills"]): string {
+  const name = esc(i.name);
+  if (mode === "tags") return `<li>${name}</li>`;
+  if (mode === "bars")
+    return `<li><span>${name}</span><span class="bar" role="img" aria-label="${i.level} of 5"><i style="width:${i.level * 20}%"></i></span></li>`;
+  return `<li><span>${name}</span><span class="dots" aria-label="${i.level} of 5">${"●".repeat(i.level)}${"○".repeat(5 - i.level)}</span></li>`;
+}
+
+/** White or near-black, whichever reads better on the accent colour. */
+function onAccent(hex: string): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => {
+    const c = (v ?? 0) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const dark = 0.007; // luminance of #111827, about
+  return 1.05 / (l + 0.05) >= (l + 0.05) / (dark + 0.05) ? "#ffffff" : "#111827";
 }
