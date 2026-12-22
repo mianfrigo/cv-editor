@@ -125,6 +125,19 @@ export const cvRoutes = new Hono<AuthEnv>()
     return c.json(dto(updated));
   })
 
+  // The PDF of what is on screen, unsaved edits included. The body is sanitised like a save.
+  .post("/:id/pdf", async (c) => {
+    const row = await owned(c.req.param("id"), c.var.userId);
+    if (!row) return c.json({ error: "not found" }, 404);
+    const parsed = CvPatchable.safeParse(await c.req.json().catch(() => undefined));
+    if (!parsed.success) return c.json({ error: "invalid", issues: parsed.error.issues }, 400);
+    const pdf = await htmlToPdf(renderCv(sanitizeDoc(parsed.data.doc), parsed.data.title));
+    return c.body(new Uint8Array(pdf), 200, {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `inline; filename="preview.pdf"`,
+    });
+  })
+
   .get("/:id/pdf", async (c) => {
     const row = await owned(c.req.param("id"), c.var.userId);
     if (!row) return c.json({ error: "not found" }, 404);

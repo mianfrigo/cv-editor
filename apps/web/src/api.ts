@@ -31,6 +31,16 @@ export const api = {
   restore: (id: string, versionId: string) =>
     call<Cv>(`/api/cvs/${id}/versions/${versionId}/restore`, { method: "POST" }),
   pdfUrl: (id: string) => `/api/cvs/${id}/pdf`,
+  /** The PDF of the given (possibly unsaved) document. */
+  previewPdf: async (id: string, body: { title: string; doc: CvDoc }) => {
+    const res = await fetch(`/api/cvs/${id}/pdf`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(`PDF preview: ${res.status}`);
+    return res.blob();
+  },
 };
 
 /** Streams the AI suggestion, calling onText with the text so far. */
