@@ -134,3 +134,14 @@ test("organisation links only for web addresses, never javascript:", () => {
   expect(html).toContain(".org a { color: var(--link);");
   expect(webHref("https://x.io/a")).toBe("https://x.io/a");
 });
+
+test("a font stack that could break out of the style block never reaches the HTML", () => {
+  const doc = starterDoc();
+  doc.style.font = "</style><iframe src=http://internal/>";
+  doc.style.headerFont = "x;}</style><script>1</script>";
+  doc.style.pageNumbers = true;
+  const html = renderCv(doc);
+  expect(html).not.toContain("<iframe");
+  expect(html).not.toContain("<script");
+  expect(html).toContain("--font:Georgia, serif"); // the classic template's own font
+});

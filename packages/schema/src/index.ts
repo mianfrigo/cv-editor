@@ -62,6 +62,10 @@ export const Section = z.discriminatedUnion("type", [
   SkillsSection,
 ]);
 
+/** A CSS font-family stack: names, commas and quotes only, so it cannot break out of a <style> block. */
+export const FONT_PATTERN = /^[\w ,'-]+$/;
+const fontStack = z.string().max(100).regex(FONT_PATTERN);
+
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
 /**
@@ -81,9 +85,9 @@ export const StyleTokens = z.object({
   accent: color,
   text: color,
   background: color,
-  font: z.string().max(100),
+  font: fontStack,
   /** Font for the name and section titles. Falls back to `font`. */
-  headerFont: z.string().max(100).optional(),
+  headerFont: fontStack.optional(),
   /** Supporting colour: sidebars, panels, dates. Each template decides where it shows. */
   secondary: color.optional(),
   /** Colour of links in the contact details. */

@@ -32,3 +32,15 @@ test("starter doc is valid, dangling layout ids are not", () => {
   bad.layout.main.push("missing");
   expect(CvDoc.safeParse(bad).success).toBe(false);
 });
+
+test("font stacks cannot carry markup", () => {
+  const doc = starterDoc();
+  expect(CvDoc.safeParse(doc).success).toBe(true);
+  doc.style.font = "'Open Sans', Arial, sans-serif";
+  expect(CvDoc.safeParse(doc).success).toBe(true);
+  doc.style.font = "</style><img src=x>";
+  expect(CvDoc.safeParse(doc).success).toBe(false);
+  doc.style.font = "Arial";
+  doc.style.headerFont = "a;}";
+  expect(CvDoc.safeParse(doc).success).toBe(false);
+});

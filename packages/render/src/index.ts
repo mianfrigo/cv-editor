@@ -1,4 +1,11 @@
-import { type CvDoc, PAGE_SIZES, PHOTO_PATTERN, type Section, type SkillItem } from "@cv/schema";
+import {
+  type CvDoc,
+  FONT_PATTERN,
+  PAGE_SIZES,
+  PHOTO_PATTERN,
+  type Section,
+  type SkillItem,
+} from "@cv/schema";
 
 import { fontLinks } from "./fonts.ts";
 import { getTemplate, type Template, templates } from "./templates.ts";
@@ -74,6 +81,11 @@ function mix(a: string, b: string, t: number): string {
 export function renderCv(doc: CvDoc, title = "CV"): string {
   const t = getTemplate(doc.template);
   const style = { ...t.defaults, ...doc.style };
+  // Stored documents may predate the schema check, so never let a bad stack reach the CSS.
+  const safe = (f: string | undefined, fallback: string) =>
+    f && FONT_PATTERN.test(f) ? f : fallback;
+  style.font = safe(style.font, t.defaults.font);
+  style.headerFont = safe(style.headerFont, style.font);
   const secondary = style.secondary ?? "color-mix(in srgb, var(--text) 62%, var(--background))";
   const vars = `:root{--accent:${style.accent};--text:${style.text};--background:${style.background};--font:${style.font};--header-font:${style.headerFont ?? style.font};--secondary:${secondary};--link:${style.link ?? "var(--accent)"};--size:${style.fontSize ?? 14}px;--on-accent:${onAccent(style.accent)};}`;
   const paper = PAGE_SIZES[style.pageSize ?? "a4"];
