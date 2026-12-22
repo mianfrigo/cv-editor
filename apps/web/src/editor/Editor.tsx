@@ -1,14 +1,18 @@
 import { getTemplate, renderCv, templates } from "@cv/render";
-import { type CvDoc, diffPatch, type Section } from "@cv/schema";
-import ArrowBack from "@mui/icons-material/ArrowBack";
+import { type CvDoc, diffPatch, LANGUAGES, type Section } from "@cv/schema";
 import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
+import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
+import DeleteOutlined from "@mui/icons-material/DeleteOutlineOutlined";
+import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
 import HistoryIcon from "@mui/icons-material/History";
+import MenuIcon from "@mui/icons-material/Menu";
 import Redo from "@mui/icons-material/Redo";
 import Undo from "@mui/icons-material/Undo";
 import {
   Alert,
   AppBar,
+  Avatar,
   Box,
   Button,
   Menu,
@@ -46,6 +50,25 @@ export function Editor() {
   return <LoadedEditor key={id} cv={cv.data} />;
 }
 
+/** "just now", "5 min ago", "3 h ago" or the date. */
+function ago(t: number): string {
+  const min = Math.floor((Date.now() - t) / 60_000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  if (min < 24 * 60) return `${Math.floor(min / 60)} h ago`;
+  return new Date(t).toLocaleDateString();
+}
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
+
+const newId = () => crypto.randomUUID().slice(0, 8);
+
 const HISTORY_LIMIT = 100;
 const COALESCE_MS = 800;
 
@@ -58,6 +81,16 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   const [status, setStatus] = useState<"saved" | "saving" | "error">("saved");
   const [selected, setSelected] = useState<string>();
   const [templateMenu, setTemplateMenu] = useState<HTMLElement | null>(null);
+  const [navMenu, setNavMenu] = useState<HTMLElement | null>(null);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [savedAt, setSavedAt] = useState(() => Date.parse(cv.updatedAt) || Date.now());
+  const versions = useQuery({ queryKey: ["versions", cv.id], queryFn: () => api.versions(cv.id) });
+  // Keeps "edited 5 min ago" fresh.
+  const [, tick] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    const t = setInterval(tick, 30_000);
+    return () => clearInterval(t);
+  }, []);
   const versionsRef = useRef<HTMLDivElement>(null);
 
   // Undo/redo. Edits made within a short burst of typing count as one step.
@@ -107,6 +140,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
       try {
         await api.patch(cv.id, patch);
         saved.current = state;
+        setSavedAt(Date.now());
         setStatus("saved");
         qc.invalidateQueries({ queryKey: ["versions", cv.id] });
       } catch {
@@ -127,6 +161,49 @@ function LoadedEditor({ cv }: { cv: Cv }) {
       const s = d.sections[key];
       if (s?.type === type) fn(s as Of<typeof type>);
     });
+
+  /** Where a new or copied section goes: after `after` in its column, else at the end of main. */
+  const place = (d: CvDoc, key: string, after?: string) => {
+    const col =
+      [d.layout.main, d.layout.side].find((c) => after && c.includes(after)) ?? d.layout.main;
+    col.splice(after ? col.indexOf(after) + 1 : col.length, 0, key);
+  };
+  const addSection = (type: "text" | "dated" | "skills") => {
+    const key = `${type}-${newId()}`;
+    edit((d) => {
+      const label = "New section";
+      d.sections[key] =
+        type === "text"
+          ? { type, label, html: "" }
+          : type === "dated"
+            ? { type, label, items: [] }
+            : { type, label, items: [] };
+      place(d, key);
+    });
+    setSelected(key);
+  };
+  const duplicateSection = () => {
+    const key = `copy-${newId()}`;
+    edit((d) => {
+      const src = d.sections[selectedKey];
+      if (!src || src.type === "profile") return;
+      const copy = structuredClone(src);
+      copy.label = `${src.label} (copy)`;
+      if (copy.type !== "text") for (const item of copy.items) item.id = newId();
+      d.sections[key] = copy;
+      place(d, key, selectedKey);
+    });
+    setSelected(key);
+  };
+  const deleteSection = () => {
+    const at = keys.indexOf(selectedKey);
+    edit((d) => {
+      delete d.sections[selectedKey];
+      d.layout.main = d.layout.main.filter((k) => k !== selectedKey);
+      d.layout.side = d.layout.side.filter((k) => k !== selectedKey);
+    });
+    setSelected(keys[at + 1] ?? keys[at - 1]);
+  };
 
   const keys = [...new Set([...state.doc.layout.side, ...state.doc.layout.main])].filter(
     (k) => state.doc.sections[k],
@@ -156,6 +233,19 @@ function LoadedEditor({ cv }: { cv: Cv }) {
     qc.invalidateQueries({ queryKey: ["versions", cv.id] });
   };
 
+  const profile = Object.values(state.doc.sections).find((x) => x.type === "profile");
+  const fullName = profile?.type === "profile" ? profile.fullName : "";
+  const canEditSection = !!section && section.type !== "profile";
+  const iconSx = (on: boolean) =>
+    on
+      ? {
+          bgcolor: "primary.main",
+          color: "#fff",
+          borderColor: "primary.main",
+          "&:hover": { bgcolor: "primary.dark" },
+        }
+      : {};
+
   return (
     <Window sx={{ display: "grid", gridTemplateRows: { md: "68px 30px 1fr" } }}>
       <AppBar
@@ -165,21 +255,54 @@ function LoadedEditor({ cv }: { cv: Cv }) {
         sx={{ borderBottom: 1, borderColor: "divider" }}
       >
         <Toolbar sx={{ gap: 1.25, minHeight: 68, flexWrap: "wrap" }}>
-          <Tooltip title="All CVs">
-            <ToolButton onClick={() => navigate("/")} aria-label="All CVs">
-              <ArrowBack fontSize="small" />
+          <Tooltip title="Menu">
+            <ToolButton aria-label="Menu" onClick={(e) => setNavMenu(e.currentTarget)}>
+              <MenuIcon fontSize="small" />
             </ToolButton>
           </Tooltip>
-          <TextField
-            variant="standard"
-            value={state.title}
-            onChange={(e) => update((s) => ({ ...s, title: e.target.value }))}
-            slotProps={{
-              htmlInput: { "aria-label": "CV title", maxLength: 200 },
-              input: { disableUnderline: true, sx: { fontWeight: 800, fontSize: 16 } },
+          <Menu anchorEl={navMenu} open={!!navMenu} onClose={() => setNavMenu(null)}>
+            <MenuItem onClick={() => navigate("/")}>All CVs</MenuItem>
+          </Menu>
+          <Avatar
+            sx={{
+              width: 40,
+              height: 40,
+              bgcolor: tokens.tint,
+              color: "primary.dark",
+              fontWeight: 800,
+              fontSize: 15,
             }}
-            sx={{ width: { xs: 160, sm: 260 }, mx: 0.5 }}
-          />
+          >
+            {initials(fullName) || "CV"}
+          </Avatar>
+          <Box sx={{ minWidth: 0 }}>
+            <TextField
+              variant="standard"
+              value={state.title}
+              onChange={(e) => update((s) => ({ ...s, title: e.target.value }))}
+              slotProps={{
+                htmlInput: { "aria-label": "CV title", maxLength: 200 },
+                input: {
+                  disableUnderline: true,
+                  sx: { fontWeight: 800, fontSize: 15, lineHeight: 1.2 },
+                },
+              }}
+              sx={{ width: { xs: 150, sm: 220 } }}
+            />
+            <Typography variant="caption" color="text.secondary" noWrap component="div">
+              {fullName ? `${fullName} · ` : ""}edited {ago(savedAt)}
+            </Typography>
+          </Box>
+          <Tooltip title={panelOpen ? "Hide edit panel" : "Show edit panel"}>
+            <ToolButton
+              aria-label="Edit panel"
+              aria-pressed={panelOpen}
+              onClick={() => setPanelOpen((v) => !v)}
+              sx={iconSx(panelOpen)}
+            >
+              <DescriptionOutlined fontSize="small" />
+            </ToolButton>
+          </Tooltip>
           <Tooltip title="Undo">
             <span>
               <ToolButton aria-label="Undo" disabled={past.current.length === 0} onClick={undo}>
@@ -197,9 +320,13 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           <Tooltip title="Version history">
             <ToolButton
               aria-label="Version history"
-              onClick={() =>
-                versionsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
-              }
+              onClick={() => {
+                setPanelOpen(true);
+                setTimeout(
+                  () => versionsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                  50,
+                );
+              }}
             >
               <HistoryIcon fontSize="small" />
             </ToolButton>
@@ -230,6 +357,23 @@ function LoadedEditor({ cv }: { cv: Cv }) {
               </MenuItem>
             ))}
           </Menu>
+          <TextField
+            select
+            label="Language"
+            value={state.doc.language ?? "en"}
+            onChange={(e) =>
+              edit((d) => {
+                d.language = e.target.value as typeof d.language;
+              })
+            }
+            sx={{ width: 150 }}
+          >
+            {LANGUAGES.map((l) => (
+              <MenuItem key={l.code} value={l.code}>
+                {l.name}
+              </MenuItem>
+            ))}
+          </TextField>
           <Button
             variant="contained"
             color="secondary"
@@ -254,7 +398,10 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           minHeight: 30,
         }}
       >
-        <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, width: 150 }} role="status">
+        <Box
+          sx={{ display: "flex", alignItems: "center", gap: 0.75, whiteSpace: "nowrap" }}
+          role="status"
+        >
           <Box
             sx={{
               width: 8,
@@ -270,9 +417,10 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           />
           <Typography
             variant="caption"
-            sx={{ fontWeight: 700, color: status === "error" ? "error.main" : "text.secondary" }}
+            sx={{ fontWeight: 700, color: status === "error" ? "error.main" : "success.main" }}
           >
             {status === "error" ? "Not saved" : status === "saving" ? "Saving…" : "Saved"}
+            {versions.data ? ` · Rev ${versions.data.length}` : ""}
           </Typography>
         </Box>
         <Box
@@ -293,12 +441,23 @@ function LoadedEditor({ cv }: { cv: Cv }) {
       <Box
         sx={{
           display: "grid",
-          gridTemplateColumns: { xs: "1fr", lg: "200px minmax(0,1fr) 344px" },
+          gridTemplateColumns: {
+            xs: "1fr",
+            lg: panelOpen ? "200px minmax(0,1fr) 344px" : "200px minmax(0,1fr)",
+          },
           minHeight: 0,
           overflow: { xs: "visible", lg: "hidden" },
         }}
       >
-        <SectionRail items={items} selected={selectedKey} onSelect={setSelected} />
+        <SectionRail
+          items={items}
+          selected={selectedKey}
+          onSelect={(k) => {
+            setSelected(k);
+            setPanelOpen(true);
+          }}
+          onAdd={addSection}
+        />
         <Box
           component="section"
           aria-label="Preview"
@@ -308,35 +467,68 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           ]}
         >
           <Box sx={{ maxWidth: 620, mx: "auto" }}>
-            <Typography sx={{ fontWeight: 800, mb: 1.5 }}>
-              Page 1{" "}
-              <Box component="span" sx={{ color: "text.secondary", fontWeight: 600 }}>
-                · A4 · 21 × 29.7 cm
-              </Box>
-            </Typography>
+            <Box sx={{ display: "flex", alignItems: "center", mb: 1.25, minHeight: 36 }}>
+              <Typography sx={{ fontWeight: 800, flex: 1 }}>
+                Page 1{" "}
+                <Box component="span" sx={{ color: "text.secondary", fontWeight: 600 }}>
+                  · A4 · 21 × 29.7 cm
+                </Box>
+              </Typography>
+              <Tooltip title="Duplicate section">
+                <span>
+                  <ToolButton
+                    aria-label="Duplicate section"
+                    size="small"
+                    disabled={!canEditSection}
+                    onClick={duplicateSection}
+                    sx={{ width: 34, height: 34, mr: 1 }}
+                  >
+                    <ContentCopyOutlined fontSize="small" />
+                  </ToolButton>
+                </span>
+              </Tooltip>
+              <Tooltip title="Delete section">
+                <span>
+                  <ToolButton
+                    aria-label="Delete section"
+                    size="small"
+                    disabled={!canEditSection}
+                    onClick={deleteSection}
+                    sx={{ width: 34, height: 34 }}
+                  >
+                    <DeleteOutlined fontSize="small" />
+                  </ToolButton>
+                </span>
+              </Tooltip>
+            </Box>
             <PageFrame html={preview} title="CV preview" />
           </Box>
         </Box>
-        <Inspector
-          cvId={cv.id}
-          state={state}
-          selectedKey={selectedKey}
-          section={section}
-          editSection={editSection}
-          setTemplate={(id) =>
-            edit((d) => {
-              d.template = id;
-            })
-          }
-          setStyle={(k, v) =>
-            edit((d) => {
-              d.style[k] = v;
-            })
-          }
-          context={() => cvToText(state.doc)}
-          onRestore={restore}
-          versionsRef={versionsRef}
-        />
+        {panelOpen && (
+          <Inspector
+            cvId={cv.id}
+            state={state}
+            selectedKey={selectedKey}
+            section={section}
+            editSection={editSection}
+            setTemplate={(id) =>
+              edit((d) => {
+                d.template = id;
+              })
+            }
+            setStyle={(patch) =>
+              edit((d) => {
+                Object.assign(d.style, patch);
+              })
+            }
+            context={() => cvToText(state.doc)}
+            language={state.doc.language ?? "en"}
+            savedAt={savedAt}
+            onClose={() => setPanelOpen(false)}
+            onRestore={restore}
+            versionsRef={versionsRef}
+          />
+        )}
       </Box>
     </Window>
   );

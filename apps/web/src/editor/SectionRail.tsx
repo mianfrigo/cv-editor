@@ -1,5 +1,7 @@
 import type { Section } from "@cv/schema";
-import { Box, ButtonBase, Stack, Typography } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
+import { Box, Button, ButtonBase, Menu, MenuItem, Stack, Typography } from "@mui/material";
+import { useState } from "react";
 import { tokens } from "../theme.ts";
 
 export const sectionLabel = (s: Section) => (s.type === "profile" ? "Profile" : s.label);
@@ -64,7 +66,9 @@ export function SectionRail(props: {
   items: { key: string; section: Section }[];
   selected: string;
   onSelect: (key: string) => void;
+  onAdd: (type: "text" | "dated" | "skills") => void;
 }) {
+  const [menu, setMenu] = useState<HTMLElement | null>(null);
   return (
     <Box
       component="nav"
@@ -149,7 +153,43 @@ export function SectionRail(props: {
             </ButtonBase>
           );
         })}
+        <Button
+          variant="outlined"
+          startIcon={<AddIcon />}
+          onClick={(e) => setMenu(e.currentTarget)}
+          sx={{
+            flex: "none",
+            width: { xs: 160, lg: "100%" },
+            height: 44,
+            borderStyle: "dashed",
+            borderWidth: 1.5,
+            color: "text.secondary",
+            bgcolor: "transparent",
+            "&:hover": { borderWidth: 1.5, borderStyle: "dashed", bgcolor: tokens.soft },
+          }}
+        >
+          Add section
+        </Button>
       </Stack>
+      <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
+        {(
+          [
+            ["text", "Text"],
+            ["dated", "Entries with dates"],
+            ["skills", "Skills"],
+          ] as const
+        ).map(([type, label]) => (
+          <MenuItem
+            key={type}
+            onClick={() => {
+              setMenu(null);
+              props.onAdd(type);
+            }}
+          >
+            {label}
+          </MenuItem>
+        ))}
+      </Menu>
     </Box>
   );
 }

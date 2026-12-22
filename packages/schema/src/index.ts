@@ -63,11 +63,24 @@ export const StyleTokens = z.object({
   text: color,
   background: color,
   font: z.string().max(100),
+  /** Body text size in px; headings scale with the page. */
+  fontSize: z.number().int().min(10).max(18).optional(),
 });
+
+/** Languages a CV can be written in. The code is used for <html lang> and for AI replies. */
+export const LANGUAGES = [
+  { code: "en", name: "English" },
+  { code: "es", name: "Spanish" },
+  { code: "pt", name: "Portuguese" },
+  { code: "fr", name: "French" },
+  { code: "de", name: "German" },
+] as const;
+export type LanguageCode = (typeof LANGUAGES)[number]["code"];
 
 export const CvDoc = z
   .object({
     template: z.string().max(50),
+    language: z.enum(LANGUAGES.map((l) => l.code) as [LanguageCode, ...LanguageCode[]]).optional(),
     style: StyleTokens.partial(),
     layout: z.object({ main: z.array(id), side: z.array(id) }),
     sections: z.record(id, Section),

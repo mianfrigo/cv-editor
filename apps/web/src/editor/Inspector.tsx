@@ -1,9 +1,12 @@
 import { getTemplate, templates } from "@cv/render";
-import type { Section } from "@cv/schema";
+import type { Section, StyleTokens } from "@cv/schema";
+import AddIcon from "@mui/icons-material/Add";
+import CloseIcon from "@mui/icons-material/Close";
 import {
   Box,
   Button,
   Chip,
+  IconButton,
   MenuItem,
   Skeleton,
   Stack,
@@ -13,8 +16,8 @@ import {
   Typography,
 } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
-import type { Ref } from "react";
-import { api, type Cv } from "../api.ts";
+import type { ReactNode, Ref } from "react";
+import { api } from "../api.ts";
 import { tokens } from "../theme.ts";
 import { Group } from "../ui.tsx";
 import { SectionForm } from "./SectionForm.tsx";
@@ -27,6 +30,7 @@ const FONTS = [
   { label: "Palatino (serif)", value: "'Palatino Linotype', Palatino, serif" },
   { label: "Arial (sans)", value: "Arial, Helvetica, sans-serif" },
 ];
+const SIZES = [11, 12, 13, 14, 15, 16];
 const ACCENTS = ["#1f5f8b", "#1b7cf5", "#0f766e", "#1b2333", "#b3261e"];
 
 export function Inspector(props: {
@@ -36,8 +40,11 @@ export function Inspector(props: {
   section: Section | undefined;
   editSection: EditSection;
   setTemplate: (id: string) => void;
-  setStyle: (key: "accent" | "font", value: string) => void;
+  setStyle: (patch: Partial<StyleTokens>) => void;
   context: () => string;
+  language: string;
+  savedAt: number;
+  onClose: () => void;
   onRestore: (versionId: string) => void;
   versionsRef: Ref<HTMLDivElement>;
 }) {
@@ -45,6 +52,7 @@ export function Inspector(props: {
   const template = getTemplate(state.doc.template);
   const accent = state.doc.style.accent ?? template.defaults.accent;
   const font = state.doc.style.font ?? template.defaults.font;
+  const size = state.doc.style.fontSize ?? 14;
   const fonts = FONTS.some((f) => f.value === font)
     ? FONTS
     : [...FONTS, { label: font, value: font }];
@@ -71,14 +79,19 @@ export function Inspector(props: {
           bgcolor: "background.paper",
           borderBottom: 1,
           borderColor: "divider",
+          display: "flex",
+          alignItems: "center",
         }}
       >
-        <Typography variant="subtitle1" component="h2">
+        <Typography variant="subtitle1" component="h2" sx={{ flex: 1 }}>
           Edit:{" "}
           <Box component="span" sx={{ color: "primary.main" }}>
             {section ? sectionLabel(section) : ""}
           </Box>
         </Typography>
+        <IconButton aria-label="Close panel" size="small" onClick={props.onClose}>
+          <CloseIcon fontSize="small" />
+        </IconButton>
       </Box>
 
       {section && (
@@ -87,6 +100,7 @@ export function Inspector(props: {
           section={section}
           editSection={props.editSection}
           context={props.context}
+          language={props.language}
         />
       )}
 
@@ -106,19 +120,32 @@ export function Inspector(props: {
             </ToggleButton>
           ))}
         </ToggleButtonGroup>
-        <TextField
-          select
-          label="Font"
-          value={font}
-          onChange={(e) => props.setStyle("font", e.target.value)}
-          sx={{ mb: 1.75 }}
-        >
-          {fonts.map((f) => (
-            <MenuItem key={f.value} value={f.value} sx={{ fontFamily: f.value }}>
-              {f.label}
-            </MenuItem>
-          ))}
-        </TextField>
+        <Box sx={{ display: "grid", gridTemplateColumns: "1fr 96px", gap: 1.25, mb: 1.75 }}>
+          <TextField
+            select
+            label="Font"
+            value={font}
+            onChange={(e) => props.setStyle({ font: e.target.value })}
+          >
+            {fonts.map((f) => (
+              <MenuItem key={f.value} value={f.value} sx={{ fontFamily: f.value }}>
+                {f.label}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            select
+            label="Size"
+            value={size}
+            onChange={(e) => props.setStyle({ fontSize: Number(e.target.value) })}
+          >
+            {SIZES.map((n) => (
+              <MenuItem key={n} value={n}>
+                {n} px
+              </MenuItem>
+            ))}
+          </TextField>
+        </Box>
         <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
           Accent
         </Typography>
@@ -136,7 +163,7 @@ export function Inspector(props: {
               type="button"
               aria-label={`Accent ${c}`}
               aria-pressed={c.toLowerCase() === accent.toLowerCase()}
-              onClick={() => props.setStyle("accent", c)}
+              onClick={() => props.setStyle({ accent: c })}
               sx={{
                 width: 30,
                 height: 30,
@@ -153,70 +180,110 @@ export function Inspector(props: {
             />
           ))}
           <Box
-            component="input"
-            type="color"
-            value={accent}
-            aria-label="Custom accent colour"
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-              props.setStyle("accent", e.target.value)
-            }
+            component="label"
+            title="Custom colour"
             sx={{
+              position: "relative",
               width: 30,
               height: 30,
-              p: 0,
-              border: 0,
-              bgcolor: "transparent",
+              display: "grid",
+              placeItems: "center",
+              borderRadius: "9px",
+              border: "1.5px dashed #9aa8c4",
+              color: "text.secondary",
               cursor: "pointer",
+              "&:focus-within": { outline: "2px solid #1b7cf5", outlineOffset: 2 },
             }}
-          />
+          >
+            <AddIcon sx={{ fontSize: 18 }} />
+            <Box
+              component="input"
+              type="color"
+              value={accent}
+              aria-label="Custom accent colour"
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                props.setStyle({ accent: e.target.value })
+              }
+              sx={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", width: "100%" }}
+            />
+          </Box>
         </Stack>
       </Group>
 
       <div ref={props.versionsRef}>
-        <Versions cvId={props.cvId} onRestore={props.onRestore} />
+        <Versions cvId={props.cvId} onRestore={props.onRestore} savedAt={props.savedAt} />
       </div>
     </Box>
   );
 }
 
-function Versions({ cvId, onRestore }: { cvId: string; onRestore: (versionId: string) => void }) {
-  const versions = useQuery({ queryKey: ["versions", cvId], queryFn: () => api.versions(cvId) });
+const REASONS: Record<string, string> = { autosave: "Autosave", restore: "Before restore" };
+
+/** "Today, 14:02", "Yesterday, 09:30" or "12 Dec, 09:30". */
+function when(t: number | string): string {
+  const d = new Date(t);
+  const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const days = Math.round(
+    (new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000,
+  );
+  if (days === 0) return `Today, ${time}`;
+  if (days === 1) return `Yesterday, ${time}`;
+  return `${d.toLocaleDateString([], { day: "numeric", month: "short" })}, ${time}`;
+}
+
+function Versions(props: {
+  cvId: string;
+  onRestore: (versionId: string) => void;
+  savedAt: number;
+}) {
+  const versions = useQuery({
+    queryKey: ["versions", props.cvId],
+    queryFn: () => api.versions(props.cvId),
+  });
   const list = versions.data ?? [];
   return (
     <Group title="Versions" hint={versions.data ? `${list.length} saved` : undefined}>
       {versions.isPending && <Skeleton variant="rounded" height={44} />}
       {versions.error && <Typography color="error">Could not load versions.</Typography>}
-      {versions.data && list.length === 0 && (
-        <Typography color="text.secondary">
-          No earlier versions yet. A snapshot is kept every ten minutes of editing, and before every
-          restore.
-        </Typography>
-      )}
       <Stack divider={<Box sx={{ borderTop: 1, borderColor: "divider" }} />}>
+        <Row title="Now" when={when(props.savedAt)}>
+          <Chip
+            size="small"
+            label="Current"
+            sx={{ bgcolor: tokens.tint, color: "primary.dark", fontWeight: 800 }}
+          />
+        </Row>
         {list.map((v) => (
-          <Stack
-            key={v.id}
-            direction="row"
-            sx={{ alignItems: "center", justifyContent: "space-between", py: 1 }}
-          >
-            <Box>
-              <Typography sx={{ fontWeight: 600 }}>
-                {new Date(v.createdAt).toLocaleString()}
-              </Typography>
-              <Chip
-                size="small"
-                label={v.reason}
-                sx={{ height: 20, fontSize: 12, bgcolor: tokens.tint, color: "primary.dark" }}
-              />
-            </Box>
-            <Button size="small" variant="outlined" onClick={() => onRestore(v.id)}>
+          <Row key={v.id} title={REASONS[v.reason] ?? v.reason} when={when(v.createdAt)}>
+            <Button size="small" variant="outlined" onClick={() => props.onRestore(v.id)}>
               Restore
             </Button>
-          </Stack>
+          </Row>
         ))}
       </Stack>
+      {versions.data && list.length === 0 && (
+        <Typography color="text.secondary" sx={{ mt: 1.5 }}>
+          Earlier versions appear here: a snapshot is kept every ten minutes of editing, and before
+          every restore.
+        </Typography>
+      )}
     </Group>
   );
 }
 
-export type { Cv };
+function Row(props: { title: string; when: string; children: ReactNode }) {
+  return (
+    <Stack
+      direction="row"
+      sx={{ alignItems: "center", justifyContent: "space-between", py: 1.25, minHeight: 56 }}
+    >
+      <Box>
+        <Typography sx={{ fontWeight: 700 }}>{props.title}</Typography>
+        <Typography variant="caption" color="text.secondary">
+          {props.when}
+        </Typography>
+      </Box>
+      {props.children}
+    </Stack>
+  );
+}
