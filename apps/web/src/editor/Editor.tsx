@@ -436,7 +436,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           display: "grid",
           gridTemplateColumns: {
             xs: "1fr",
-            lg: panelOpen ? "200px minmax(0,1fr) 344px" : "200px minmax(0,1fr)",
+            lg: panelOpen ? "200px minmax(0,1fr) 420px" : "200px minmax(0,1fr)",
           },
           minHeight: 0,
           overflow: { xs: "visible", lg: "hidden" },
