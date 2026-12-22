@@ -1,0 +1,37 @@
+name: Update PR branches
+
+# When main moves, merge it into every open pull request that is behind it.
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: update-pr-branches
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Pushes made with GITHUB_TOKEN do not start other workflows, so CI would not re-run on the
+      # updated PR. Add a personal access token as the PR_UPDATE_TOKEN secret to get CI re-runs.
+      GH_TOKEN: ${{ secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Update open PRs
+        run: |
+          gh pr list --base main --state open --json number,isDraft,isCrossRepository \
+            --jq '.[] | select(.isCrossRepository | not) | .number' |
+          while read -r pr; do
+            if gh pr update-branch "$pr"; then
+              echo "updated #$pr"
+            else
+              echo "::warning::could not update #$pr (merge conflict or already up to date)"
+            fi
+          done
