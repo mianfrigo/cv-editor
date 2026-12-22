@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { streamText } from "hono/streaming";
 import { z } from "zod";
 import { type AuthEnv, requireUser } from "./auth.ts";
+import { rateLimit } from "./ratelimit.ts";
 
 // Claude Opus 5.6 needs the organisation's 30-day data retention setting.
 // Under zero data retention use "claude-opus-5-5".
@@ -30,47 +31,50 @@ const Body = z.object({
 
 let client: Anthropic | undefined;
 
-export const aiRoutes = new Hono<AuthEnv>().use(requireUser).post("/suggest", async (c) => {
-  const parsed = Body.safeParse(await c.req.json().catch(() => undefined));
-  if (!parsed.success) return c.json({ error: "invalid", issues: parsed.error.issues }, 400);
-  const { task, text, context, language } = parsed.data;
-  const languageName = LANGUAGES.find((l) => l.code === language)?.name;
+// Each call is billed to the API key, so cap how often one account can make them.
+export const aiRoutes = new Hono<AuthEnv>()
+  .use(requireUser)
+  .use(rateLimit(20, 10 * 60_000))
+  .post("/suggest", async (c) => {
+    const parsed = Body.safeParse(await c.req.json().catch(() => undefined));
+    if (!parsed.success) return c.json({ error: "invalid", issues: parsed.error.issues }, 400);
+    const { task, text, context, language } = parsed.data;
+    const languageName = LANGUAGES.find((l) => l.code === language)?.name;
 
-  // ponytail: no per-user rate limit yet. Add one before opening sign-ups.
-  client ??= new Anthropic();
-  const stream = client.beta.messages.stream({
-    model: MODEL,
-    max_tokens: 16000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "medium" },
-    system: languageName
-      ? `${PROMPTS[task]} Write the reply in ${languageName}, whatever language the input is in.`
-      : PROMPTS[task],
-    messages: [
-      {
-        role: "user",
-        content: `${context ? `<cv>\n${context}\n</cv>\n` : ""}<text>\n${text}\n</text>`,
-      },
-    ],
-  });
+    client ??= new Anthropic();
+    const stream = client.beta.messages.stream({
+      model: MODEL,
+      max_tokens: 16000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "medium" },
+      system: languageName
+        ? `${PROMPTS[task]} Write the reply in ${languageName}, whatever language the input is in.`
+        : PROMPTS[task],
+      messages: [
+        {
+          role: "user",
+          content: `${context ? `<cv>\n${context}\n</cv>\n` : ""}<text>\n${text}\n</text>`,
+        },
+      ],
+    });
 
-  return streamText(
-    c,
-    async (out) => {
-      out.onAbort(() => stream.abort());
-      for await (const event of stream) {
-        if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-          await out.write(event.delta.text);
+    return streamText(
+      c,
+      async (out) => {
+        out.onAbort(() => stream.abort());
+        for await (const event of stream) {
+          if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+            await out.write(event.delta.text);
+          }
         }
-      }
-      const message = await stream.finalMessage();
-      if (message.stop_reason === "refusal")
-        await out.write("\n[The assistant declined this request.]");
-    },
-    async (err, out) => {
-      console.error("ai/suggest failed", err);
-      await out.write("\n[Something went wrong. Please try again.]");
-    },
-  );
-});
+        const message = await stream.finalMessage();
+        if (message.stop_reason === "refusal")
+          await out.write("\n[The assistant declined this request.]");
+      },
+      async (err, out) => {
+        console.error("ai/suggest failed", err);
+        await out.write("\n[Something went wrong. Please try again.]");
+      },
+    );
+  });

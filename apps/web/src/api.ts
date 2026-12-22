@@ -55,6 +55,7 @@ export async function suggest(
     body: JSON.stringify(body),
     signal,
   });
+  if (res.status === 429) throw new Error("Too many AI requests. Try again in a few minutes.");
   if (!res.ok || !res.body) throw new Error(`AI request failed: ${res.status}`);
   let text = "";
   for await (const chunk of res.body.pipeThrough(new TextDecoderStream())) {
