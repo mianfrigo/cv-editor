@@ -4,7 +4,7 @@
 // Supabase > Authentication > Users: it is copied into the local auth.users stand-in, because cvs.user_id
 // references that table. Safe to run more than once.
 import { cvs, db } from "@cv/db";
-import { type CvDoc, starterDoc } from "@cv/schema";
+import { sampleDoc } from "@cv/schema";
 import { eq, sql } from "drizzle-orm";
 
 if (process.env.NODE_ENV === "production") throw new Error("seed is for local development only");
@@ -40,67 +40,3 @@ if (hasCv) {
 }
 
 await db.$client.end();
-
-function sampleDoc(): CvDoc {
-  const doc = starterDoc();
-  doc.sections.profile = {
-    type: "profile",
-    fullName: "Jordan Lee",
-    headline: "Product designer",
-    email: "jordan@example.com",
-    phone: "",
-    location: "Lisbon",
-    links: ["example.com/jordan"],
-  };
-  doc.sections.summary = {
-    type: "text",
-    label: "Summary",
-    html: "<p>Product designer with six years of experience shaping web and mobile apps, from early research to shipped features.</p>",
-  };
-  doc.sections.experience = {
-    type: "dated",
-    label: "Experience",
-    items: [
-      {
-        id: "exp1",
-        title: "Senior Product Designer",
-        org: "Northwind Apps",
-        start: "2022",
-        end: "Present",
-        html: "<ul><li><p>Led the redesign of the onboarding flow.</p></li><li><p>Built and maintained the design system.</p></li></ul>",
-      },
-      {
-        id: "exp2",
-        title: "Product Designer",
-        org: "Contoso Studio",
-        start: "2019",
-        end: "2022",
-        html: "<p>Designed booking and payment flows for client projects.</p>",
-      },
-    ],
-  };
-  doc.sections.education = {
-    type: "dated",
-    label: "Education",
-    items: [
-      {
-        id: "edu1",
-        title: "BA Communication Design",
-        org: "Example University",
-        start: "2015",
-        end: "2019",
-        html: "",
-      },
-    ],
-  };
-  doc.sections.skills = {
-    type: "skills",
-    label: "Skills",
-    items: [
-      { id: "sk1", name: "Figma", level: 5 },
-      { id: "sk2", name: "User research", level: 4 },
-      { id: "sk3", name: "Prototyping", level: 4 },
-    ],
-  };
-  return doc;
-}

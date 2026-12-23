@@ -1,5 +1,5 @@
 import { renderCv, templates } from "@cv/render";
-import type { CvDoc } from "@cv/schema";
+import { type CvDoc, sampleDoc } from "@cv/schema";
 import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
 import {
@@ -12,28 +12,32 @@ import {
   Typography,
 } from "@mui/material";
 import { useMemo } from "react";
+import samplePhoto from "../assets/sample-photo.jpg?inline";
 import { tokens } from "../theme.ts";
 import { PageFrame, pagePx } from "../ui.tsx";
 
 /**
- * Every template drawn with the user's own CV, so the choice is made on real content.
- * The user's colours, font and language carry over to whichever template is picked.
+ * Every template drawn with a sample CV, so a new, empty CV still gets a meaningful preview.
+ * The user's colours, font, size and language carry over to the previews.
  */
 const a4 = pagePx();
 
 export function TemplatePicker(props: {
   open: boolean;
   doc: CvDoc;
-  title: string;
   onPick: (id: string) => void;
   onClose: () => void;
 }) {
-  const { doc, title } = props;
+  const { doc } = props;
   // Cheap to skip while closed: the dialog content is not mounted then.
-  const pages = useMemo(
-    () => templates.map((t) => ({ t, html: renderCv({ ...doc, template: t.id }, title) })),
-    [doc, title],
-  );
+  const pages = useMemo(() => {
+    const sample = { ...sampleDoc(), style: doc.style, language: doc.language };
+    if (sample.sections.profile?.type === "profile") sample.sections.profile.photo = samplePhoto;
+    return templates.map((t) => ({
+      t,
+      html: renderCv({ ...sample, template: t.id }, "Sample CV"),
+    }));
+  }, [doc.style, doc.language]);
 
   return (
     <Dialog open={props.open} onClose={props.onClose} maxWidth="md" fullWidth scroll="paper">

@@ -377,7 +377,6 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           <TemplatePicker
             open={pickerOpen}
             doc={state.doc}
-            title={state.title}
             onClose={() => setPickerOpen(false)}
             onPick={(id) => {
               edit((d) => {
