@@ -5,9 +5,6 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, Navigate, Outlet } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { Dashboard } from "./Dashboard.tsx";
-import { Editor } from "./editor/Editor.tsx";
-import { Login } from "./Login.tsx";
 import { useSession } from "./supabase.ts";
 import { theme } from "./theme.ts";
 import { Loading } from "./ui.tsx";
@@ -18,13 +15,17 @@ function RequireSession() {
   return session ? <Outlet /> : <Navigate to="/login" replace />;
 }
 
+// Each screen is its own download: the login page does not pull in the editor.
 const router = createBrowserRouter([
-  { path: "/login", element: <Login /> },
+  { path: "/login", lazy: async () => ({ Component: (await import("./Login.tsx")).Login }) },
   {
     element: <RequireSession />,
     children: [
-      { path: "/", element: <Dashboard /> },
-      { path: "/cv/:id", element: <Editor /> },
+      { path: "/", lazy: async () => ({ Component: (await import("./Dashboard.tsx")).Dashboard }) },
+      {
+        path: "/cv/:id",
+        lazy: async () => ({ Component: (await import("./editor/Editor.tsx")).Editor }),
+      },
     ],
   },
 ]);
