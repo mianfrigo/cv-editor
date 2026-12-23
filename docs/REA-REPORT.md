@@ -409,6 +409,7 @@ apps/api/src
   ai.ts         POST /api/ai/suggest, streaming Claude
   pdf.ts        shared Chromium, htmlToPdf()
   sanitize.ts   rich-text allow-list
+  seed.ts       sample CV for the account in SEED_EMAIL (pnpm db:seed)
   app.test.ts   integration tests (need DATABASE_URL)
 apps/web/src
   main.tsx      router + session guard
@@ -439,6 +440,7 @@ pnpm install
 cp .env.example .env           # set the Supabase and database values
 docker compose up -d           # Postgres 17 on :5432 (user/pass/db: cv/cv/cv)
 pnpm db:migrate
+pnpm db:seed                   # sample CV for SEED_EMAIL (sign up in the app first)
 pnpm dev                       # web :5173 (proxies /api), API :3000
 pnpm lint | format | typecheck | test | build
 pnpm db:generate               # after editing packages/db/src/schema.ts
@@ -446,7 +448,7 @@ pnpm --filter @cv/api exec playwright install chromium   # for PDF export
 ```
 
 Environment variables (`.env.example`): `DATABASE_URL`, `SUPABASE_URL`, `VITE_SUPABASE_URL`,
-`VITE_SUPABASE_PUBLISHABLE_KEY`, `ANTHROPIC_API_KEY`, `PORT`; in production also
+`VITE_SUPABASE_PUBLISHABLE_KEY`, `ANTHROPIC_API_KEY`, `PORT`, `SEED_EMAIL`; in production also
 `WEB_DIST=../web/dist` and `NODE_ENV=production`.
 
 ### D.5 What has been verified

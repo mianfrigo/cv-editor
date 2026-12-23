@@ -15,6 +15,7 @@
     "format": "biome check --write .",
     "db:generate": "pnpm --filter @cv/db generate",
     "db:migrate": "pnpm --filter @cv/db migrate",
+    "db:seed": "pnpm --filter @cv/api seed",
     "db:local-shim": "pnpm --filter @cv/db local-shim"
   },
   "devDependencies": {
