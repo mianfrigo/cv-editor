@@ -190,9 +190,16 @@ function renderSection(s: Section, t: Template): string {
   }
 }
 
+/** One `@` with text before it, no spaces, and a dot with text on both sides in the domain. Linear time. */
+function isEmail(c: string): boolean {
+  const at = c.indexOf("@");
+  const domain = c.slice(at + 1);
+  return at > 0 && !/\s/.test(c) && !domain.includes("@") && domain.slice(1, -1).includes(".");
+}
+
 /** Emails and web addresses become links (styled by the Link colour); anything else stays text. */
 function contactItem(c: string): string {
-  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) return `<a href="mailto:${esc(c)}">${esc(c)}</a>`;
+  if (isEmail(c)) return `<a href="mailto:${esc(c)}">${esc(c)}</a>`;
   const href = webHref(c);
   return href ? `<a href="${esc(href)}">${esc(c)}</a>` : esc(c);
 }

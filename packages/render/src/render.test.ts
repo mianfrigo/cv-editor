@@ -355,3 +355,21 @@ test("rich text with only tags, breaks or spaces counts as blank", () => {
   const body = renderParts(doc, { edit: true }).body;
   expect(body.match(/data-blank="1"/g)).toHaveLength(blankHtml.length);
 });
+
+test("contact details that look like emails are linked, and hostile ones render fast", () => {
+  const doc = starterDoc();
+  const profile = doc.sections.profile;
+  if (profile?.type !== "profile") throw new Error("starter doc changed");
+  const html = (c: string) => {
+    profile.email = c;
+    return renderCv(doc);
+  };
+  expect(html("a@b.co")).toContain('href="mailto:a@b.co"');
+  expect(html("a@b..c")).toContain('href="mailto:a@b..c"');
+  for (const notEmail of ["a@b", "@b.co", "a@.b", "a@b@c.co", "a b@c.co"]) {
+    expect(html(notEmail), notEmail).not.toContain("mailto:");
+  }
+  const t0 = performance.now();
+  html(`!@!.${"!.".repeat(40_000)} `);
+  expect(performance.now() - t0).toBeLessThan(500);
+});
