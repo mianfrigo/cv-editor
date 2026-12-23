@@ -403,13 +403,12 @@ sanitize-html 2.19 · PostgreSQL 17 (Docker).
 ```
 apps/api/src
   index.ts      starts the server (PORT, default 3000)
-  app.ts        Hono app: /health, /api/auth/*, /api/cvs, /api/ai, static web build (WEB_DIST)
+  app.ts        Hono app: /health, /api/cvs, /api/ai, static web build (WEB_DIST)
   auth.ts       Supabase JWT check (JWKS via jose) + requireUser middleware (sets c.var.userId)
   cvs.ts        CV CRUD, merge-patch save, versions, restore, PDF
   ai.ts         POST /api/ai/suggest, streaming Claude
   pdf.ts        shared Chromium, htmlToPdf()
   sanitize.ts   rich-text allow-list
-  seed.ts       demo user + sample CV (pnpm db:seed)
   app.test.ts   integration tests (need DATABASE_URL)
 apps/web/src
   main.tsx      router + session guard
@@ -437,18 +436,17 @@ runs with plain `node src/index.ts` (Node 24 type stripping), so:
 ```sh
 corepack enable
 pnpm install
-cp .env.example .env           # set BETTER_AUTH_SECRET
+cp .env.example .env           # set the Supabase and database values
 docker compose up -d           # Postgres 17 on :5432 (user/pass/db: cv/cv/cv)
 pnpm db:migrate
-pnpm db:seed                   # demo login from SEED_EMAIL / SEED_PASSWORD in .env
 pnpm dev                       # web :5173 (proxies /api), API :3000
 pnpm lint | format | typecheck | test | build
 pnpm db:generate               # after editing packages/db/src/schema.ts
 pnpm --filter @cv/api exec playwright install chromium   # for PDF export
 ```
 
-Environment variables (`.env.example`): `DATABASE_URL`, `BETTER_AUTH_SECRET`,
-`BETTER_AUTH_URL`, `ANTHROPIC_API_KEY`, `PORT`, `SEED_EMAIL`, `SEED_PASSWORD`; in production also
+Environment variables (`.env.example`): `DATABASE_URL`, `SUPABASE_URL`, `VITE_SUPABASE_URL`,
+`VITE_SUPABASE_PUBLISHABLE_KEY`, `ANTHROPIC_API_KEY`, `PORT`; in production also
 `WEB_DIST=../web/dist` and `NODE_ENV=production`.
 
 ### D.5 What has been verified

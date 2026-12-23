@@ -28,7 +28,7 @@ Supabase setup (once):
    developing. Under Authentication > URL Configuration, set the site URL to `http://localhost:5173`.
 3. Under Project settings > JWT Keys, use the default asymmetric signing keys. The API verifies
    tokens against the project's published keys; legacy shared-secret (HS256) projects are not supported.
-4. Sign up in the app. `pnpm db:seed` then adds a sample CV to that account (`SEED_EMAIL` in `.env`).
+4. Sign up in the app and create your first CV.
 
 The tables have row level security on and no policies, and the API connects as the database
 owner, so Supabase's own data API cannot read them. Do not add policies without a reason.
@@ -47,7 +47,6 @@ AI suggestions need Claude API credentials in the API's environment:
 | `pnpm build`                | Builds the web app to `apps/web/dist`                            |
 | `pnpm db:generate`          | New SQL migration from `packages/db/src/schema.ts`               |
 | `pnpm db:migrate`           | Apply migrations                                                 |
-| `pnpm db:seed`              | Sample CV for the account in `SEED_EMAIL`                        |
 | `pnpm db:local-shim`        | Supabase stand-ins (`auth.users`, roles) on a **local** Postgres |
 
 API database tests run against a throwaway local Postgres, never Supabase:

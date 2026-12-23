@@ -28,7 +28,7 @@ Original CV editor: edits and A4 preview share one renderer, so the preview is t
 
 ## Evidence on Hand
 
-Sample CV of a fictional person (Jordan Lee) in the seed script. No real customers, testimonials or metrics; do not invent any.
+Sample CV of a fictional person (Jordan Lee) used in tests and demos. No real customers, testimonials or metrics; do not invent any.
 
 ## Product Principles
 
