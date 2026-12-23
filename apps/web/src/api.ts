@@ -13,6 +13,18 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
+/**
+ * Fetches a PDF, trying once more if the server dropped the request. It restarts under
+ * `pnpm dev` and on deploys, which otherwise surfaces as a failed export. 503 (busy) is
+ * the server asking to wait, so that one is not retried.
+ */
+async function fetchPdf(path: string, init: RequestInit): Promise<Response> {
+  const res = await fetch(path, init).catch(() => undefined);
+  if (res && (res.ok || res.status < 500 || res.status === 503)) return res;
+  await new Promise((done) => setTimeout(done, 1500));
+  return fetch(path, init);
+}
+
 export const api = {
   list: () => call<Cv[]>("/api/cvs"),
   create: (title: string) =>
@@ -30,7 +42,7 @@ export const api = {
     call<Cv>(`/api/cvs/${id}/versions/${versionId}/restore`, { method: "POST" }),
   /** The saved CV as a PDF. */
   pdf: async (id: string) => {
-    const res = await fetch(`/api/cvs/${id}/pdf`, { headers: await authHeader() });
+    const res = await fetchPdf(`/api/cvs/${id}/pdf`, { headers: await authHeader() });
     if (!res.ok)
       throw new Error(
         res.status === 503 ? "Busy, try again in a moment." : `PDF export: ${res.status}`,
@@ -39,7 +51,7 @@ export const api = {
   },
   /** The PDF of the given (possibly unsaved) document. */
   previewPdf: async (id: string, body: { title: string; doc: CvDoc }) => {
-    const res = await fetch(`/api/cvs/${id}/pdf`, {
+    const res = await fetchPdf(`/api/cvs/${id}/pdf`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await authHeader()) },
       body: JSON.stringify(body),
