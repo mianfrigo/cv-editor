@@ -1,13 +1,17 @@
 import { renderCv } from "@cv/render";
 import { starterDoc } from "@cv/schema";
 import { Alert, Box, Button, Paper, Stack, TextField, Typography } from "@mui/material";
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { supabase } from "./supabase.ts";
 import { tokens } from "./theme.ts";
 import { PageFrame, Window } from "./ui.tsx";
 
 export function Login() {
+  // Signing in lands on the dashboard: fetch it while the form is being filled in.
+  useEffect(() => {
+    void import("./Dashboard.tsx");
+  }, []);
   const navigate = useNavigate();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [error, setError] = useState("");

@@ -30,13 +30,17 @@ import {
   Typography,
 } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api, type Cv } from "./api.ts";
 import { tokens } from "./theme.ts";
 import { dotted, PageFrame, UserMenu, Window } from "./ui.tsx";
 
 export function Dashboard() {
+  // Fetch the editor in the background so opening a CV does not wait for it.
+  useEffect(() => {
+    void import("./editor/Editor.tsx");
+  }, []);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");

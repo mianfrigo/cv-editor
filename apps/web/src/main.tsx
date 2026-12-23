@@ -1,9 +1,9 @@
 import "@fontsource-variable/manrope";
-import { CssBaseline, ThemeProvider } from "@mui/material";
+import { CssBaseline, LinearProgress, ThemeProvider } from "@mui/material";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { createBrowserRouter, Navigate, Outlet } from "react-router";
+import { createBrowserRouter, Navigate, Outlet, useNavigation } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { useSession } from "./supabase.ts";
 import { theme } from "./theme.ts";
@@ -11,8 +11,18 @@ import { Loading } from "./ui.tsx";
 
 function RequireSession() {
   const session = useSession();
+  const navigating = useNavigation().state !== "idle";
   if (session === undefined) return <Loading />;
-  return session ? <Outlet /> : <Navigate to="/login" replace />;
+  if (!session) return <Navigate to="/login" replace />;
+  return (
+    <>
+      {/* A screen downloads on first visit; without this a click looks like it did nothing. */}
+      {navigating && (
+        <LinearProgress sx={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 2000 }} />
+      )}
+      <Outlet />
+    </>
+  );
 }
 
 // Each screen is its own download: the login page does not pull in the editor.
