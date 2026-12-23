@@ -1,4 +1,4 @@
-import { starterDoc } from "@cv/schema";
+import { CvDoc, sampleDoc, starterDoc } from "@cv/schema";
 import { expect, test } from "vitest";
 import { renderCv, resolveStyle, templates, webHref } from "./index.ts";
 
@@ -144,4 +144,13 @@ test("a font stack that could break out of the style block never reaches the HTM
   expect(html).not.toContain("<iframe");
   expect(html).not.toContain("<script");
   expect(html).toContain("--font:Georgia, serif"); // the classic template's own font
+});
+
+test("the sample CV is valid and fills every template", () => {
+  const doc = sampleDoc();
+  expect(CvDoc.safeParse(doc).success).toBe(true);
+  for (const t of templates) {
+    const html = renderCv({ ...doc, template: t.id });
+    expect(html, t.id).toContain("Jordan Lee");
+  }
 });

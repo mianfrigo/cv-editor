@@ -163,3 +163,79 @@ export function starterDoc(): CvDoc {
     },
   };
 }
+
+/** A filled-in CV: the template picker previews, and the dev seed, use it so nothing shows up empty. */
+export function sampleDoc(): CvDoc {
+  const doc = starterDoc();
+  doc.sections.profile = {
+    type: "profile",
+    fullName: "Jordan Lee",
+    headline: "Product designer",
+    email: "jordan@example.com",
+    phone: "+1 555 010 4477",
+    location: "Lisbon",
+    links: ["example.com/jordan"],
+  };
+  doc.sections.summary = {
+    type: "text",
+    label: "Summary",
+    html: "<p>Product designer with six years of experience shaping web and mobile apps, from early research to shipped features. Comfortable owning a problem end to end and working closely with engineers.</p>",
+  };
+  doc.sections.experience = {
+    type: "dated",
+    label: "Experience",
+    items: [
+      {
+        id: "exp1",
+        title: "Senior Product Designer",
+        org: "Northwind Apps",
+        start: "2022",
+        end: "Present",
+        html: "<ul><li><p>Led the redesign of the onboarding flow, lifting activation by 18%.</p></li><li><p>Built and maintained the design system used by four product teams.</p></li></ul>",
+      },
+      {
+        id: "exp2",
+        title: "Product Designer",
+        org: "Contoso Studio",
+        start: "2019",
+        end: "2022",
+        html: "<ul><li><p>Designed booking and payment flows for client projects.</p></li><li><p>Ran user interviews and usability tests every sprint.</p></li></ul>",
+      },
+      {
+        id: "exp3",
+        title: "Junior Designer",
+        org: "Fabrikam",
+        start: "2017",
+        end: "2019",
+        html: "<p>Produced marketing pages and email templates for B2B campaigns.</p>",
+      },
+    ],
+  };
+  doc.sections.education = {
+    type: "dated",
+    label: "Education",
+    items: [
+      {
+        id: "edu1",
+        title: "BA Communication Design",
+        org: "Example University",
+        start: "2013",
+        end: "2017",
+        html: "",
+      },
+    ],
+  };
+  doc.sections.skills = {
+    type: "skills",
+    label: "Skills",
+    items: [
+      { id: "sk1", name: "Figma", level: 5 },
+      { id: "sk2", name: "User research", level: 4 },
+      { id: "sk3", name: "Prototyping", level: 4 },
+      { id: "sk4", name: "Design systems", level: 4 },
+      { id: "sk5", name: "HTML & CSS", level: 3 },
+      { id: "sk6", name: "Workshop facilitation", level: 3 },
+    ],
+  };
+  return doc;
+}
