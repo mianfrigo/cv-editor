@@ -3,12 +3,6 @@ import KeyboardArrowUp from "@mui/icons-material/KeyboardArrowUp";
 import { Box, IconButton } from "@mui/material";
 import type { ReactNode } from "react";
 
-/** Moves the item at `from` to position `to`, in place. */
-export function moveItem<T>(list: T[], from: number, to: number) {
-  const [item] = list.splice(from, 1);
-  if (item !== undefined) list.splice(to, 0, item);
-}
-
 /** One row of a sortable list: up and down buttons, then the row itself. */
 export function SortableRow(props: {
   index: number;

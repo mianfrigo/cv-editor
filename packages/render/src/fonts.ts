@@ -33,12 +33,19 @@ export const FONTS: CvFont[] = [
   { label: "Palatino (system)", value: "'Palatino Linotype', Palatino, serif" },
 ];
 
-/** `<link>` tags that load the Google Fonts used by these font stacks (none for system fonts). */
-export function fontLinks(values: string[]): string {
+/** The Google Fonts stylesheet address for the families these font stacks use (null for system fonts). */
+export function fontsHref(values: string[]): string | null {
   const families = [
     ...new Set(FONTS.filter((f) => f.google && values.includes(f.value)).map((f) => f.label)),
   ];
-  if (families.length === 0) return "";
+  if (families.length === 0) return null;
   const q = families.map((f) => `family=${f.replaceAll(" ", "+")}:wght@300;400;600;700`).join("&");
-  return `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?${q}&display=swap">`;
+  return `https://fonts.googleapis.com/css2?${q}&display=swap`;
+}
+
+/** `<link>` tags that load the Google Fonts used by these font stacks (none for system fonts). */
+export function fontLinks(values: string[]): string {
+  const href = fontsHref(values);
+  if (!href) return "";
+  return `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${href}">`;
 }

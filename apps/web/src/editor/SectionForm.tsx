@@ -19,8 +19,9 @@ import { useState } from "react";
 import { Group } from "../ui.tsx";
 import { AiAssist } from "./AiAssist.tsx";
 import { photoFromFile } from "./photo.ts";
-import { moveItem, SortableRow } from "./Reorder.tsx";
+import { SortableRow } from "./Reorder.tsx";
 import { RichText } from "./RichText.tsx";
+import { moveItem } from "./structure.ts";
 import { htmlToText, textToHtml } from "./text.ts";
 import type { EditSection } from "./types.ts";
 

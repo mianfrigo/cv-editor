@@ -1,6 +1,14 @@
 import { CvDoc, sampleDoc, starterDoc } from "@cv/schema";
 import { expect, test } from "vitest";
-import { renderCv, resolveStyle, templates, webHref } from "./index.ts";
+import {
+  FONTS,
+  fontsHref,
+  renderCv,
+  renderParts,
+  resolveStyle,
+  templates,
+  webHref,
+} from "./index.ts";
 
 test("renders sections and escapes plain text", () => {
   const doc = starterDoc();
@@ -153,4 +161,177 @@ test("the sample CV is valid and fills every template", () => {
     const html = renderCv({ ...doc, template: t.id });
     expect(html, t.id).toContain("Jordan Lee");
   }
+});
+
+test("renderParts and renderCv agree", () => {
+  const doc = sampleDoc();
+  for (const t of templates) {
+    const d = { ...doc, template: t.id };
+    const parts = renderParts(d);
+    const html = renderCv(d);
+    expect(html, t.id).toContain(parts.css);
+    expect(html, t.id).toContain(parts.body);
+  }
+});
+
+test("no selector targets html, body or :root directly", () => {
+  for (const t of templates) {
+    const css = renderParts({ ...sampleDoc(), template: t.id, style: { pageNumbers: true } }).css;
+    expect(css.replaceAll(":host,:root", ""), t.id).not.toMatch(
+      /(^|[\s,}])(html|body|:root)\s*[,{]/,
+    );
+  }
+});
+
+test("the document root and body carry classes", () => {
+  const html = renderCv(starterDoc());
+  expect(html).toContain('<html lang="en" class="cv-html">');
+  expect(html).toContain('<body class="cv-body">');
+});
+
+test("shadow mode wraps the page and resets inheritance", () => {
+  const doc = starterDoc();
+  const shadow = renderParts(doc, { shadow: true });
+  expect(
+    shadow.body.startsWith('<div class="cv-html"><div class="cv-body"><div class="page">'),
+  ).toBe(true);
+  expect(shadow.css).toContain(":host{all:initial;display:flow-root}");
+  // Page margins must stay inside the boxes that paint the background, as they do in a real document.
+  expect(shadow.css).toContain(".cv-html,.cv-body{display:flow-root}");
+  const plain = renderParts(doc);
+  expect(plain.body.startsWith('<div class="page">')).toBe(true);
+  expect(plain.css).not.toContain("all:initial");
+});
+
+test("fontsHref gives the Google Fonts address, or null for system fonts", () => {
+  const inter = FONTS[0]?.value ?? "";
+  expect(fontsHref([inter])).toMatch(/^https:\/\/fonts\.googleapis\.com\/css2\?family=Inter/);
+  expect(fontsHref(["Arial, Helvetica, sans-serif"])).toBeNull();
+});
+
+const edit = (doc: CvDoc) => renderParts(doc, { edit: true, shadow: true }).body;
+
+test("normal output has no editing markup", () => {
+  const html = renderCv(sampleDoc());
+  for (const mark of ["data-f", "data-ph", "data-item", "data-action", "add-box"]) {
+    expect(html).not.toContain(mark);
+  }
+});
+
+test("edit output marks every profile field, even empty ones", () => {
+  const body = edit(starterDoc());
+  expect(body).toContain('<span data-f="phone" data-ph="Phone"></span>');
+  expect(body).toContain('data-f="email"');
+  expect(body).toContain('data-f="location"');
+  expect(body).toContain('<h1 data-f="fullName" data-ph="Name">Your Name</h1>');
+  expect(body).not.toContain("mailto:");
+});
+
+test("profile links are fields and there is an add box for another one", () => {
+  const doc = starterDoc();
+  const profile = doc.sections.profile;
+  if (profile?.type !== "profile") throw new Error("starter doc changed");
+  profile.links = ["example.com/ada", "javascript:alert(1)"];
+  const body = edit(doc);
+  expect(body).toContain('<span data-f="link:0" data-ph="Website">example.com/ada</span>');
+  expect(body).toContain('<span data-f="link:1" data-ph="Website">javascript:alert(1)</span>');
+  expect(body).toContain('data-action="add-link">Add website</button>');
+  expect(body).not.toContain("href=");
+});
+
+test("empty dated and skills sections stay visible with an add box", () => {
+  const doc = starterDoc();
+  expect(edit(doc)).toMatch(
+    /data-s="experience"[^>]*><h2 data-f="label" data-ph="Section title">Experience<\/h2><button[^>]*data-action="add-entry"/,
+  );
+  expect(edit(doc)).toMatch(
+    /data-s="skills"[^>]*><h2 data-f="label" data-ph="Section title">Skills<\/h2><button[^>]*data-action="add-entry"/,
+  );
+  expect(renderCv(doc)).not.toContain("Experience");
+});
+
+test("dates are two fields", () => {
+  const doc = starterDoc();
+  doc.sections.experience = {
+    type: "dated",
+    label: "Experience",
+    items: [{ id: "a", title: "Dev", org: "", start: "2019", end: "2022", html: "" }],
+  };
+  expect(edit(doc)).toContain(
+    '<span class="dates"><span data-f="start" data-ph="From">2019</span> – <span data-f="end" data-ph="To">2022</span></span>',
+  );
+});
+
+test("the organisation keeps its link look without an href", () => {
+  const doc = starterDoc();
+  const item = { id: "a", title: "Dev", org: "Acme", start: "", end: "", html: "" };
+  doc.sections.experience = {
+    type: "dated",
+    label: "Experience",
+    items: [
+      { ...item, orgUrl: "acme.com" },
+      { ...item, id: "b" },
+    ],
+  };
+  const body = edit(doc);
+  expect(body).toContain('<a data-f="org" data-ph="Organisation">Acme</a>');
+  expect(body).toContain('<span data-f="org" data-ph="Organisation">Acme</span>');
+  expect(body).not.toContain("href=");
+});
+
+test("skills keep their structure in every drawing mode", () => {
+  const doc = starterDoc();
+  doc.sections.skills = {
+    type: "skills",
+    label: "Skills",
+    items: [{ id: "a", name: "SQL", level: 4 }],
+  };
+  const name = '<span data-f="name" data-ph="Skill">SQL</span>';
+  const byMode = (mode: string) => templates.find((t) => t.skills === mode)?.id ?? "";
+  expect(edit({ ...doc, template: byMode("dots") })).toContain(
+    `<li data-item="a">${name}<span class="dots"`,
+  );
+  expect(edit({ ...doc, template: byMode("bars") })).toContain(
+    `<li data-item="a">${name}<span class="bar"`,
+  );
+  expect(edit({ ...doc, template: byMode("rings") })).toContain(
+    `<li data-item="a"><span class="ring" role="img" aria-label="4 of 5">4</span>${name}</li>`,
+  );
+  expect(edit({ ...doc, template: byMode("tags") })).toContain(`<li data-item="a">${name}</li>`);
+});
+
+test("blank rich text is flagged", () => {
+  const doc = starterDoc();
+  const item = { id: "a", title: "Dev", org: "", start: "", end: "" };
+  doc.sections.experience = {
+    type: "dated",
+    label: "Experience",
+    items: [
+      { ...item, html: "<p></p>" },
+      { ...item, id: "b", html: "<p>Built things</p>" },
+    ],
+  };
+  const body = edit(doc);
+  expect(body).toContain(
+    '<div class="rich" data-f="html" data-rich="1" data-ph="Describe…" data-blank="1"><p></p></div>',
+  );
+  expect(body).toContain(
+    '<div class="rich" data-f="html" data-rich="1" data-ph="Describe…"><p>Built things</p></div>',
+  );
+});
+
+test("hostile content stays inert in edit mode", () => {
+  const doc = starterDoc();
+  const profile = doc.sections.profile;
+  if (profile?.type !== "profile") throw new Error("starter doc changed");
+  profile.fullName = '"><img src=x onerror=alert(1)>';
+  doc.sections.experience = {
+    type: "dated",
+    label: "Experience",
+    items: [{ id: 'a"b', title: "<b>", org: "", start: "", end: "", html: "" }],
+  };
+  const body = edit(doc);
+  expect(body).not.toContain("<img src=x");
+  expect(body).toContain('data-item="a&quot;b"');
+  expect(body).toContain("&lt;b&gt;");
 });
