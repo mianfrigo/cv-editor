@@ -39,9 +39,14 @@ h2 { break-after: avoid; }
 .skills { list-style: none; padding: 0; margin: 0; }
 .skills li { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .photo { display: block; width: 28mm; height: 28mm; border-radius: 50%; object-fit: cover; margin-bottom: 8px; }
-.dots { color: var(--accent); letter-spacing: 1px; white-space: nowrap; flex: none; }
-.skills.bars li { align-items: center; gap: 10px; }
-.bar { display: block; flex: none; width: 38%; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 14%, transparent); overflow: hidden; }
+.dots { color: var(--accent); letter-spacing: 1px; white-space: nowrap; flex: 1 0 auto; text-align: right; }
+/* Bars sit under the name, so every row looks the same however long the name is. */
+.skills.bars li { display: block; margin-bottom: 8px; }
+.skills li:has(> .dots) { flex-wrap: wrap; row-gap: 3px; }
+.skills li:has(> .dots) > :first-child { flex: 999 1 0; min-width: min-content; overflow-wrap: break-word; }
+.skills.rings li > :last-child { min-width: 0; overflow-wrap: break-word; }
+/* Dots stay beside the name unless the name is too long to share the row. */
+.bar { display: block; width: 100%; margin-top: 3px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 14%, transparent); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
 a { text-decoration: none; }
 .contact a { color: var(--link); }
