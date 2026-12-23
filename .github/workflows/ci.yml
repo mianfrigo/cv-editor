@@ -32,8 +32,9 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgres://cv:cv@localhost:5432/cv
-      BETTER_AUTH_SECRET: ci-only-secret-not-used-anywhere-else
-      BETTER_AUTH_URL: http://localhost:3000
+      # The web build needs these set; the values are not used by any test.
+      VITE_SUPABASE_URL: https://ci.invalid
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -44,6 +45,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec biome ci .
       - run: pnpm typecheck
+      # Supabase provides the auth schema and roles; CI uses stand-ins for them.
+      - run: pnpm db:local-shim
       - run: pnpm db:migrate
       - run: pnpm test
       - run: pnpm build

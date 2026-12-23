@@ -13,7 +13,7 @@ import {
 import type { SxProps, Theme } from "@mui/material/styles";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { authClient } from "./api.ts";
+import { supabase, useSession } from "./supabase.ts";
 import { tokens } from "./theme.ts";
 
 /** A paper size at 96 dpi. */
@@ -112,9 +112,9 @@ export function ToolButton(props: React.ComponentProps<typeof IconButton>) {
 /** Account avatar with a Sign out menu. */
 export function UserMenu() {
   const navigate = useNavigate();
-  const { data } = authClient.useSession();
+  const user = useSession()?.user;
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const name = data?.user.name || data?.user.email || "?";
+  const name = user?.user_metadata?.name || user?.email || "?";
   return (
     <>
       <IconButton aria-label="Account" onClick={(e) => setAnchor(e.currentTarget)} sx={{ p: 0.5 }}>
@@ -133,13 +133,13 @@ export function UserMenu() {
       <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
         <MenuItem disabled sx={{ opacity: "1 !important" }}>
           <Typography variant="body2" color="text.secondary">
-            {data?.user.email}
+            {user?.email}
           </Typography>
         </MenuItem>
         <MenuItem
           onClick={() => {
             setAnchor(null);
-            authClient.signOut().then(() => navigate("/login"));
+            supabase.auth.signOut().then(() => navigate("/login"));
           }}
         >
           Sign out

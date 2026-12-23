@@ -3,5 +3,7 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react()],
+  // One .env at the repo root; only VITE_* values reach the browser.
+  envDir: "../..",
   server: { proxy: { "/api": "http://localhost:3000" } },
 });

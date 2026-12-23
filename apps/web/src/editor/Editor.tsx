@@ -19,6 +19,7 @@ import {
   Button,
   Menu,
   MenuItem,
+  Snackbar,
   TextField,
   Toolbar,
   Tooltip,
@@ -88,6 +89,8 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   const [status, setStatus] = useState<"saved" | "saving" | "error">("saved");
   const [selected, setSelected] = useState<string>();
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   // undefined = fit the width; `fit` is that scale, as last measured.
   const [zoom, setZoom] = useState<number>();
@@ -229,6 +232,22 @@ function LoadedEditor({ cv }: { cv: Cv }) {
       ),
     [state, selectedKey],
   );
+
+  const exportPdf = async () => {
+    setExporting(true);
+    try {
+      const url = URL.createObjectURL(await api.pdf(cv.id));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${state.title.replace(/[^\w.-]+/g, "_") || "cv"}.pdf`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setExportError((e as Error).message);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const restore = async (versionId: string) => {
     const r = await api.restore(cv.id, versionId);
@@ -404,11 +423,16 @@ function LoadedEditor({ cv }: { cv: Cv }) {
             variant="contained"
             color="secondary"
             startIcon={<DownloadIcon />}
-            component="a"
-            href={api.pdfUrl(cv.id)}
+            disabled={exporting}
+            onClick={exportPdf}
           >
             Export PDF
           </Button>
+          <Snackbar open={!!exportError} autoHideDuration={6000} onClose={() => setExportError("")}>
+            <Alert severity="error" onClose={() => setExportError("")}>
+              {exportError}
+            </Alert>
+          </Snackbar>
           <UserMenu />
         </Toolbar>
       </AppBar>
