@@ -207,8 +207,13 @@ export function PageFrame(props: {
           srcDoc={props.html}
           tabIndex={props.thumb ? -1 : undefined}
           onLoad={(e) => {
-            const h = e.currentTarget.contentDocument?.documentElement.scrollHeight;
-            if (h) setHeight(Math.max(PH, h));
+            const doc = e.currentTarget.contentDocument;
+            if (!doc) return;
+            const measure = () => setHeight(Math.max(PH, doc.documentElement.scrollHeight));
+            measure();
+            // Web fonts arrive after load and can reflow the page: measure again, or the frame
+            // ends up a few pixels short and shows scrollbars.
+            doc.fonts.addEventListener("loadingdone", measure);
           }}
           style={{
             width: PW,
