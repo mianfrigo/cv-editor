@@ -1,6 +1,8 @@
 // Local development only: adds a sample CV to an existing account.
 // Sign up in the app (or in the Supabase dashboard) first, then run `pnpm db:seed` with SEED_EMAIL set.
-// Safe to run more than once.
+// On a local Postgres (Supabase Auth stays hosted) also set SEED_USER_ID, the account's UID from
+// Supabase > Authentication > Users: it is copied into the local auth.users stand-in, because cvs.user_id
+// references that table. Safe to run more than once.
 import { cvs, db } from "@cv/db";
 import { type CvDoc, starterDoc } from "@cv/schema";
 import { eq, sql } from "drizzle-orm";
@@ -9,6 +11,19 @@ if (process.env.NODE_ENV === "production") throw new Error("seed is for local de
 
 const email = process.env.SEED_EMAIL;
 if (!email) throw new Error("set SEED_EMAIL in .env to the email of an account you signed up with");
+
+const userId = process.env.SEED_USER_ID;
+if (userId) {
+  const host = new URL(process.env.DATABASE_URL ?? "postgres://x@invalid/").hostname;
+  if (!["localhost", "127.0.0.1", "::1"].includes(host)) {
+    throw new Error(
+      "SEED_USER_ID only applies to a local database: Supabase already has the account",
+    );
+  }
+  await db.execute(
+    sql`insert into auth.users (id, email) values (${userId}, ${email}) on conflict (id) do nothing`,
+  );
+}
 
 const { rows } = await db.execute<{ id: string }>(
   sql`select id from auth.users where lower(email) = lower(${email})`,

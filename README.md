@@ -7,7 +7,7 @@ Architecture, stack choices and roadmap: [docs/ARCHITECTURE.md](docs/ARCHITECTUR
 ## Requirements
 
 - Node 24.12 or later (`.nvmrc`), pnpm via Corepack (`corepack enable`)
-- A Supabase project (auth and database). Docker is only needed to run the API tests locally.
+- A Supabase project (auth, and the database unless you use a local one). Docker is only needed for a local database and the API tests.
 
 ## Run it locally
 
@@ -35,6 +35,23 @@ owner, so Supabase's own data API cannot read them. Do not add policies without 
 
 AI suggestions need Claude API credentials in the API's environment:
 `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`
+
+## Local database
+
+Auth always stays on your Supabase project; only the database can be local. In `.env` keep the
+`SUPABASE_URL` and `VITE_SUPABASE_*` values and swap `DATABASE_URL`:
+
+```sh
+docker compose up -d
+docker compose exec postgres createdb -U cv cv_dev        # a fresh database, once
+# .env: DATABASE_URL=postgres://cv:cv@localhost:5432/cv_dev
+pnpm db:local-shim && pnpm db:migrate
+```
+
+`cvs.user_id` references `auth.users`, which a plain Postgres only has as an empty stand-in, so your
+Supabase account must be copied into it once. Put its email in `SEED_EMAIL` and its UID (Supabase >
+Authentication > Users) in `SEED_USER_ID`, then run `pnpm db:seed`. That also adds a sample CV.
+Anyone else who signs in needs the same one-off copy, or their first request fails on the foreign key.
 
 ## Common tasks
 
