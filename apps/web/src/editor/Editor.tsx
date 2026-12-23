@@ -26,20 +26,24 @@ import {
   Typography,
 } from "@mui/material";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { api, type Cv } from "../api.ts";
 import { tokens } from "../theme.ts";
 import { dotted, Loading, PageFrame, pagePx, ToolButton, UserMenu, Window } from "../ui.tsx";
 import { Inspector } from "./Inspector.tsx";
-import { PdfPreview } from "./PdfPreview.tsx";
 import { type Preset, SectionRail } from "./SectionRail.tsx";
 import { StylePanel } from "./StylePanel.tsx";
-import { TemplatePicker } from "./TemplatePicker.tsx";
 import { cvToText } from "./text.ts";
 import type { EditSection, Of, State } from "./types.ts";
 import { VersionsPanel } from "./VersionsPanel.tsx";
 import { stepZoom, ZoomBar } from "./ZoomBar.tsx";
+
+// Dialogs load after the editor is on screen, so they stay out of the first download.
+const PdfPreview = lazy(() => import("./PdfPreview.tsx").then((m) => ({ default: m.PdfPreview })));
+const TemplatePicker = lazy(() =>
+  import("./TemplatePicker.tsx").then((m) => ({ default: m.TemplatePicker })),
+);
 
 export function Editor() {
   const { id = "" } = useParams();
@@ -374,17 +378,19 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           >
             {template.name} template
           </Button>
-          <TemplatePicker
-            open={pickerOpen}
-            doc={state.doc}
-            onClose={() => setPickerOpen(false)}
-            onPick={(id) => {
-              edit((d) => {
-                d.template = id;
-              });
-              setPickerOpen(false);
-            }}
-          />
+          <Suspense fallback={null}>
+            <TemplatePicker
+              open={pickerOpen}
+              doc={state.doc}
+              onClose={() => setPickerOpen(false)}
+              onPick={(id) => {
+                edit((d) => {
+                  d.template = id;
+                });
+                setPickerOpen(false);
+              }}
+            />
+          </Suspense>
           <Button
             variant="outlined"
             color="secondary"
@@ -394,13 +400,15 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           >
             Preview
           </Button>
-          <PdfPreview
-            open={previewOpen}
-            id={cv.id}
-            title={state.title}
-            doc={state.doc}
-            onClose={() => setPreviewOpen(false)}
-          />
+          <Suspense fallback={null}>
+            <PdfPreview
+              open={previewOpen}
+              id={cv.id}
+              title={state.title}
+              doc={state.doc}
+              onClose={() => setPreviewOpen(false)}
+            />
+          </Suspense>
           <TextField
             select
             label="Language"
