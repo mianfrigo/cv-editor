@@ -1,33 +1,26 @@
-// Local development only: creates a demo user and a sample CV.
-// Run with `pnpm db:seed`. Safe to run more than once.
-import { cvs, db, user } from "@cv/db";
+// Local development only: adds a sample CV to an existing account.
+// Sign up in the app (or in the Supabase dashboard) first, then run `pnpm db:seed` with SEED_EMAIL set.
+// Safe to run more than once.
+import { cvs, db } from "@cv/db";
 import { type CvDoc, starterDoc } from "@cv/schema";
-import { eq } from "drizzle-orm";
-import { auth } from "./auth.ts";
+import { eq, sql } from "drizzle-orm";
 
 if (process.env.NODE_ENV === "production") throw new Error("seed is for local development only");
 
 const email = process.env.SEED_EMAIL;
-const password = process.env.SEED_PASSWORD;
-if (!email || !password) throw new Error("set SEED_EMAIL and SEED_PASSWORD in .env");
+if (!email) throw new Error("set SEED_EMAIL in .env to the email of an account you signed up with");
 
-let [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
-if (!existing) {
-  // Through Better Auth, so the password is hashed the same way as a real sign-up.
-  const res = await auth.api.signUpEmail({ body: { email, password, name: "Demo User" } });
-  existing = { id: res.user.id };
-  console.log(`created user ${email}`);
+const { rows } = await db.execute<{ id: string }>(
+  sql`select id from auth.users where lower(email) = lower(${email})`,
+);
+const owner = rows[0];
+if (!owner) throw new Error(`no account for ${email} yet: sign up first`);
+
+const [hasCv] = await db.select({ id: cvs.id }).from(cvs).where(eq(cvs.userId, owner.id)).limit(1);
+if (hasCv) {
+  console.log("account already has a CV");
 } else {
-  console.log(`user ${email} already exists`);
-}
-
-const [hasCv] = await db
-  .select({ id: cvs.id })
-  .from(cvs)
-  .where(eq(cvs.userId, existing.id))
-  .limit(1);
-if (!hasCv) {
-  await db.insert(cvs).values({ userId: existing.id, title: "Sample CV", doc: sampleDoc() });
+  await db.insert(cvs).values({ userId: owner.id, title: "Sample CV", doc: sampleDoc() });
   console.log("created sample CV");
 }
 

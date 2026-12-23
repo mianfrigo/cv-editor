@@ -2,7 +2,6 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { logger } from "hono/logger";
 import { aiRoutes } from "./ai.ts";
-import { auth } from "./auth.ts";
 import { cvRoutes } from "./cvs.ts";
 
 export const app = new Hono();
@@ -10,7 +9,6 @@ export const app = new Hono();
 if (process.env.NODE_ENV !== "test") app.use(logger());
 
 app.get("/health", (c) => c.json({ ok: true }));
-app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 app.route("/api/cvs", cvRoutes);
 app.route("/api/ai", aiRoutes);
 

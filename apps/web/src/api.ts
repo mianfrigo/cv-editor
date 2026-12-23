@@ -1,7 +1,5 @@
 import type { AiTask, CvDoc } from "@cv/schema";
-import { createAuthClient } from "better-auth/react";
-
-export const authClient = createAuthClient();
+import { authHeader } from "./supabase.ts";
 
 export type Cv = { id: string; title: string; updatedAt: string; doc: CvDoc };
 export type Version = { id: string; reason: string; createdAt: string };
@@ -9,7 +7,7 @@ export type Version = { id: string; reason: string; createdAt: string };
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init.headers },
+    headers: { "Content-Type": "application/json", ...(await authHeader()), ...init.headers },
   });
   if (!res.ok) throw new Error(`${init.method ?? "GET"} ${path}: ${res.status}`);
   return (res.status === 204 ? undefined : await res.json()) as T;
@@ -30,12 +28,20 @@ export const api = {
   versions: (id: string) => call<Version[]>(`/api/cvs/${id}/versions`),
   restore: (id: string, versionId: string) =>
     call<Cv>(`/api/cvs/${id}/versions/${versionId}/restore`, { method: "POST" }),
-  pdfUrl: (id: string) => `/api/cvs/${id}/pdf`,
+  /** The saved CV as a PDF. */
+  pdf: async (id: string) => {
+    const res = await fetch(`/api/cvs/${id}/pdf`, { headers: await authHeader() });
+    if (!res.ok)
+      throw new Error(
+        res.status === 503 ? "Busy, try again in a moment." : `PDF export: ${res.status}`,
+      );
+    return res.blob();
+  },
   /** The PDF of the given (possibly unsaved) document. */
   previewPdf: async (id: string, body: { title: string; doc: CvDoc }) => {
     const res = await fetch(`/api/cvs/${id}/pdf`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(await authHeader()) },
       body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error(`PDF preview: ${res.status}`);
@@ -51,7 +57,7 @@ export async function suggest(
 ): Promise<string> {
   const res = await fetch("/api/ai/suggest", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(await authHeader()) },
     body: JSON.stringify(body),
     signal,
   });

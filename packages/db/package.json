@@ -8,7 +8,9 @@
   "scripts": {
     "typecheck": "tsc -p .",
     "generate": "drizzle-kit generate",
-    "migrate": "node --env-file-if-exists=../../.env src/migrate.ts"
+    "migrate": "node --env-file-if-exists=../../.env src/migrate.ts",
+    "local-shim": "node --env-file-if-exists=../../.env src/local-shim.ts",
+    "import-local": "node --env-file-if-exists=../../.env src/import-local.ts"
   },
   "dependencies": {
     "@cv/schema": "workspace:*",

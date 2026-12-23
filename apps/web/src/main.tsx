@@ -5,17 +5,17 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, Navigate, Outlet } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { authClient } from "./api.ts";
 import { Dashboard } from "./Dashboard.tsx";
 import { Editor } from "./editor/Editor.tsx";
 import { Login } from "./Login.tsx";
+import { useSession } from "./supabase.ts";
 import { theme } from "./theme.ts";
 import { Loading } from "./ui.tsx";
 
 function RequireSession() {
-  const { data, isPending } = authClient.useSession();
-  if (isPending) return <Loading />;
-  return data ? <Outlet /> : <Navigate to="/login" replace />;
+  const session = useSession();
+  if (session === undefined) return <Loading />;
+  return session ? <Outlet /> : <Navigate to="/login" replace />;
 }
 
 const router = createBrowserRouter([

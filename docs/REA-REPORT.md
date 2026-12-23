@@ -355,25 +355,25 @@ upstream.
 
 ## Part C — From findings to this project's design
 
-| VisualCV finding                                                   | What we do instead (and where)                                                                                                                                                      |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| One JSON document per CV with `main_order` / `side_order`          | Same idea: `CvDoc { template, style, layout: { main, side }, sections }` — `packages/schema/src/index.ts`                                                                           |
-| Sections keyed by id, a few types                                  | Four types: `profile`, `text`, `dated`, `skills` — same file                                                                                                                        |
-| Templates are data (`styles`, `fixedStyles`, sidebar sections)     | `Template { id, name, columns, defaults, css }` — `packages/render/src/index.ts`                                                                                                    |
-| Style value = `cv.style[k] ?? template.default`                    | Same: `{ ...template.defaults, ...doc.style }`                                                                                                                                      |
-| **Bug 1:** template switch wipes user colours                      | `doc.style` holds only user overrides and is never reset on template change (tested in `render.test.ts`)                                                                            |
-| Text edits PATCH the whole CV                                      | JSON Merge Patch (RFC 7386) with only what changed, 1 s debounce — `diffPatch` / `mergePatch` in `packages/schema/src/merge-patch.ts`, autosave in `apps/web/src/editor/Editor.tsx` |
-| **Bug 2:** TinyMCE re-encodes text, causing phantom saves          | TipTap (clean HTML out), server-side `sanitize-html` allow-list (`apps/api/src/sanitize.ts`), and the client skips empty diffs                                                      |
-| Client preview (styled-components) vs separate server PDF renderer | One `renderCv(doc) → HTML string` used by the browser preview (sandboxed `<iframe srcdoc>`) **and** the PDF (`apps/api/src/pdf.ts`)                                                 |
-| JWT in headers, refreshed per response                             | Better Auth cookie sessions on the same origin (Vite proxies `/api` in dev; API serves the web build in prod)                                                                       |
-| One streaming `POST suggestions` with a `task` field               | Same: `POST /api/ai/suggest { task, text, context }` → streamed `text/plain` — `apps/api/src/ai.ts`                                                                                 |
-| Raw chunks labelled `text/event-stream`                            | Honest `text/plain` via Hono `streamText`                                                                                                                                           |
-| Refusals detected by matching phrases                              | `stop_reason === "refusal"` from the API, plus server-side fallback (`fallbacks: "default"`)                                                                                        |
-| Discard / Regenerate / Accept                                      | Insert / Discard; nothing changes until Insert — `apps/web/src/editor/AiButton.tsx`                                                                                                 |
-| Versions at intervals + restore                                    | Snapshot if newest is > 10 min old, plus one before every restore — `apps/api/src/cvs.ts`                                                                                           |
-| Server PDF, headless browser (inferred)                            | Playwright Chromium `page.pdf()`, one shared browser                                                                                                                                |
-| Resume import via `parsings` polling                               | Roadmap: PDF/DOCX → text → Claude structured output → `CvDoc`                                                                                                                       |
-| `ai_entries` structured AI output                                  | Roadmap: use structured outputs instead of a second endpoint                                                                                                                        |
+| VisualCV finding                                                   | What we do instead (and where)                                                                                                                                                                   |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| One JSON document per CV with `main_order` / `side_order`          | Same idea: `CvDoc { template, style, layout: { main, side }, sections }` — `packages/schema/src/index.ts`                                                                                        |
+| Sections keyed by id, a few types                                  | Four types: `profile`, `text`, `dated`, `skills` — same file                                                                                                                                     |
+| Templates are data (`styles`, `fixedStyles`, sidebar sections)     | `Template { id, name, columns, defaults, css }` — `packages/render/src/index.ts`                                                                                                                 |
+| Style value = `cv.style[k] ?? template.default`                    | Same: `{ ...template.defaults, ...doc.style }`                                                                                                                                                   |
+| **Bug 1:** template switch wipes user colours                      | `doc.style` holds only user overrides and is never reset on template change (tested in `render.test.ts`)                                                                                         |
+| Text edits PATCH the whole CV                                      | JSON Merge Patch (RFC 7386) with only what changed, 1 s debounce — `diffPatch` / `mergePatch` in `packages/schema/src/merge-patch.ts`, autosave in `apps/web/src/editor/Editor.tsx`              |
+| **Bug 2:** TinyMCE re-encodes text, causing phantom saves          | TipTap (clean HTML out), server-side `sanitize-html` allow-list (`apps/api/src/sanitize.ts`), and the client skips empty diffs                                                                   |
+| Client preview (styled-components) vs separate server PDF renderer | One `renderCv(doc) → HTML string` used by the browser preview (sandboxed `<iframe srcdoc>`) **and** the PDF (`apps/api/src/pdf.ts`)                                                              |
+| JWT in headers, refreshed per response                             | Supabase Auth: `supabase-js` refreshes the access token, the API verifies it per request (`apps/api/src/auth.ts`). Same origin: Vite proxies `/api` in dev, the API serves the web build in prod |
+| One streaming `POST suggestions` with a `task` field               | Same: `POST /api/ai/suggest { task, text, context }` → streamed `text/plain` — `apps/api/src/ai.ts`                                                                                              |
+| Raw chunks labelled `text/event-stream`                            | Honest `text/plain` via Hono `streamText`                                                                                                                                                        |
+| Refusals detected by matching phrases                              | `stop_reason === "refusal"` from the API, plus server-side fallback (`fallbacks: "default"`)                                                                                                     |
+| Discard / Regenerate / Accept                                      | Insert / Discard; nothing changes until Insert — `apps/web/src/editor/AiButton.tsx`                                                                                                              |
+| Versions at intervals + restore                                    | Snapshot if newest is > 10 min old, plus one before every restore — `apps/api/src/cvs.ts`                                                                                                        |
+| Server PDF, headless browser (inferred)                            | Playwright Chromium `page.pdf()`, one shared browser                                                                                                                                             |
+| Resume import via `parsings` polling                               | Roadmap: PDF/DOCX → text → Claude structured output → `CvDoc`                                                                                                                                    |
+| `ai_entries` structured AI output                                  | Roadmap: use structured outputs instead of a second endpoint                                                                                                                                     |
 
 ---
 
@@ -395,7 +395,7 @@ Node 24.22 · pnpm 12.30.1 (via Corepack, `packageManager` field) · Turborepo 2
 TypeScript 7.1 (native compiler) · Biome 2.6 · Vitest 5.1 · React 19.3 · Vite 8.4 ·
 React Router 8.5 (`RouterProvider` from `react-router/dom`) · TanStack Query 5 · TipTap 3.35 ·
 Hono 5.0 + `@hono/node-server` 2.1 · zod 4.6 · Drizzle ORM 0.45 / drizzle-kit 0.31 · pg 8 ·
-Better Auth 1.7 (`better-auth/adapters/drizzle`) · `@anthropic-ai/sdk` 1.24 · Playwright 1.66 ·
+`@supabase/supabase-js` · `jose` · `@anthropic-ai/sdk` 1.24 · Playwright 1.66 ·
 sanitize-html 2.19 · PostgreSQL 17 (Docker).
 
 ### D.3 Layout
@@ -404,7 +404,7 @@ sanitize-html 2.19 · PostgreSQL 17 (Docker).
 apps/api/src
   index.ts      starts the server (PORT, default 3000)
   app.ts        Hono app: /health, /api/auth/*, /api/cvs, /api/ai, static web build (WEB_DIST)
-  auth.ts       Better Auth + requireUser middleware (sets c.var.userId)
+  auth.ts       Supabase JWT check (JWKS via jose) + requireUser middleware (sets c.var.userId)
   cvs.ts        CV CRUD, merge-patch save, versions, restore, PDF
   ai.ts         POST /api/ai/suggest, streaming Claude
   pdf.ts        shared Chromium, htmlToPdf()
@@ -421,7 +421,7 @@ apps/web/src
   editor/text.ts       textToHtml, htmlToText, cvToText (+ test)
 packages/schema  zod CvDoc, starterDoc(), AI_TASKS, mergePatch/diffPatch (+ tests)
 packages/render  templates (classic, split), renderCv() (+ tests)
-packages/db      Drizzle schema (Better Auth tables + cvs + cv_versions), migrate.ts, drizzle/
+packages/db      Drizzle schema (cvs + cv_versions, users in Supabase `auth.users`), migrate.ts, drizzle/
 ```
 
 Workspace packages export `.ts` source directly (`"exports": { ".": "./src/index.ts" }`). The API

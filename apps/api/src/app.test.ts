@@ -1,4 +1,8 @@
+import { randomUUID } from "node:crypto";
+import { db } from "@cv/db";
 import type { CvDoc } from "@cv/schema";
+import { sql } from "drizzle-orm";
+import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeAll, describe, expect, test } from "vitest";
 
 type CvJson = {
@@ -8,28 +12,68 @@ type CvJson = {
 };
 const json = <T>(res: Response) => res.json() as Promise<T>;
 
-// Needs Postgres with migrations applied (docker compose up -d && pnpm db:migrate).
-const hasDb = Boolean(process.env.DATABASE_URL);
-process.env.BETTER_AUTH_SECRET ??= "test-secret-test-secret-test-secret";
-process.env.BETTER_AUTH_URL ??= "http://localhost:3000";
+// Needs a local Postgres with the Supabase stand-ins and migrations applied:
+//   docker compose up -d && pnpm db:local-shim && pnpm db:migrate
+// It adds rows to auth.users, so it only runs against a local database, never a Supabase project.
+const host = new URL(process.env.DATABASE_URL ?? "postgres://x@invalid/").hostname;
+const hasDb = ["localhost", "127.0.0.1", "::1"].includes(host);
+
+// Tokens are signed with a throwaway key; the API is given its public half instead of Supabase's.
+const SUPABASE_URL = "https://test-project.supabase.co";
+const { publicKey, privateKey } = await generateKeyPair("ES256");
+process.env.SUPABASE_URL = SUPABASE_URL;
+process.env.SUPABASE_JWKS = JSON.stringify({
+  keys: [{ ...(await exportJWK(publicKey)), kid: "test", alg: "ES256", use: "sig" }],
+});
 
 const { app } = await import("./app.ts");
 
+function token(
+  sub: string,
+  claims: Record<string, unknown> = {},
+  exp = "1h",
+  issuer = `${SUPABASE_URL}/auth/v1`,
+) {
+  return new SignJWT({ role: "authenticated", ...claims })
+    .setProtectedHeader({ alg: "ES256", kid: "test" })
+    .setSubject(sub)
+    .setIssuer(issuer)
+    .setAudience("authenticated")
+    .setIssuedAt()
+    .setExpirationTime(exp)
+    .sign(privateKey);
+}
+
+/** A user row (as Supabase Auth would have made) and a fetch that signs in as them. */
 async function signUp(email: string) {
-  const res = await app.request("/api/auth/sign-up/email", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password: "correct-horse-battery", name: "Test" }),
-  });
-  expect(res.status).toBe(200);
-  const cookie = res.headers.get("set-cookie")?.split(";")[0];
-  if (!cookie) throw new Error("no session cookie");
+  const id = randomUUID();
+  await db.execute(sql`insert into auth.users (id, email) values (${id}, ${email})`);
+  const jwt = await token(id);
   return (path: string, init: RequestInit = {}) =>
-    app.request(path, { ...init, headers: { ...init.headers, cookie } });
+    app.request(path, { ...init, headers: { ...init.headers, authorization: `Bearer ${jwt}` } });
 }
 
 test("health", async () => {
   expect((await app.request("/health")).status).toBe(200);
+});
+
+test("only a valid Supabase access token is accepted", async () => {
+  const id = randomUUID();
+  const call = (jwt: string) =>
+    app.request("/api/cvs", { headers: { authorization: `Bearer ${jwt}` } });
+  expect((await call("not-a-jwt")).status).toBe(401);
+  expect((await call(await token(id, {}, "-1h"))).status).toBe(401); // expired
+  expect((await call(await token(id, {}, "1h", "https://evil.example/auth/v1"))).status).toBe(401);
+  expect((await call(await token(id, { is_anonymous: true }))).status).toBe(401);
+  const other = await generateKeyPair("ES256");
+  const forged = await new SignJWT({ role: "authenticated" })
+    .setProtectedHeader({ alg: "ES256", kid: "test" })
+    .setSubject(id)
+    .setIssuer(`${SUPABASE_URL}/auth/v1`)
+    .setAudience("authenticated")
+    .setExpirationTime("1h")
+    .sign(other.privateKey);
+  expect((await call(forged)).status).toBe(401);
 });
 
 describe.skipIf(!hasDb)("cvs", () => {

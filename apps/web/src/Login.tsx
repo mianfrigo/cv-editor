@@ -3,15 +3,15 @@ import { starterDoc } from "@cv/schema";
 import { Alert, Box, Button, Paper, Stack, TextField, Typography } from "@mui/material";
 import { type FormEvent, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { authClient } from "./api.ts";
+import { supabase } from "./supabase.ts";
 import { tokens } from "./theme.ts";
 import { PageFrame, Window } from "./ui.tsx";
 
 export function Login() {
   const navigate = useNavigate();
-  const { refetch } = authClient.useSession();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const hero = useMemo(() => renderCv(starterDoc(), "Your CV"), []);
 
@@ -22,15 +22,21 @@ export function Login() {
     const password = String(f.get("password"));
     setBusy(true);
     setError("");
-    const { error } =
-      mode === "in"
-        ? await authClient.signIn.email({ email, password })
-        : await authClient.signUp.email({ email, password, name: String(f.get("name")) });
-    if (error) setError(error.message ?? "Could not sign in");
-    else {
-      // The cached session is still empty; load it before leaving, or the guard bounces back here.
-      await refetch();
-      navigate("/");
+    setNotice("");
+    if (mode === "in") {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) setError(error.message);
+      else navigate("/");
+    } else {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { name: String(f.get("name")) } },
+      });
+      if (error) setError(error.message);
+      // No session yet means the project wants the email confirmed first.
+      else if (!data.session) setNotice("Check your email to confirm your account, then sign in.");
+      else navigate("/");
     }
     setBusy(false);
   }
@@ -94,12 +100,14 @@ export function Login() {
             helperText={mode === "up" ? "At least 8 characters" : undefined}
           />
           {error && <Alert severity="error">{error}</Alert>}
+          {notice && <Alert severity="success">{notice}</Alert>}
           <Button type="submit" variant="contained" size="large" disabled={busy}>
             {mode === "in" ? "Sign in" : "Sign up"}
           </Button>
           <Button
             onClick={() => {
               setError("");
+              setNotice("");
               setMode(mode === "in" ? "up" : "in");
             }}
           >
