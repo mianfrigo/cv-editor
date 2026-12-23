@@ -7,3 +7,7 @@ coverage/
 
 # local design explorations
 design-demos/
+
+# Superpowers workspace, specs and plans (local only)
+.superpowers/
+docs/superpowers/

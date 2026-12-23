@@ -1,4 +1,4 @@
-import { getTemplate, renderCv } from "@cv/render";
+import { getTemplate, renderParts } from "@cv/render";
 import { type CvDoc, diffPatch, LANGUAGES, PAGE_SIZES, type Section } from "@cv/schema";
 import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
 import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
@@ -30,8 +30,9 @@ import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from
 import { useNavigate, useParams } from "react-router";
 import { api, type Cv } from "../api.ts";
 import { tokens } from "../theme.ts";
-import { dotted, Loading, PageFrame, pagePx, ToolButton, UserMenu, Window } from "../ui.tsx";
+import { dotted, Loading, pagePx, ToolButton, UserMenu, Window } from "../ui.tsx";
 import { Inspector } from "./Inspector.tsx";
+import { PageCanvas } from "./PageCanvas.tsx";
 import { type Preset, SectionRail } from "./SectionRail.tsx";
 import { StylePanel } from "./StylePanel.tsx";
 import { cvToText } from "./text.ts";
@@ -227,15 +228,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   const section = state.doc.sections[selectedKey];
   const template = getTemplate(state.doc.template);
 
-  // The section being edited is outlined on the page.
-  const preview = useMemo(
-    () =>
-      renderCv(state.doc, state.title).replace(
-        "</head>",
-        `<style>[data-s="${selectedKey}"]{outline:2px dashed #1b7cf5;outline-offset:8px;border-radius:2px}</style></head>`,
-      ),
-    [state, selectedKey],
-  );
+  const parts = useMemo(() => renderParts(state.doc, { shadow: true }), [state.doc]);
 
   const exportPdf = async () => {
     setExporting(true);
@@ -578,12 +571,12 @@ function LoadedEditor({ cv }: { cv: Cv }) {
                   </span>
                 </Tooltip>
               </Box>
-              <PageFrame
-                html={preview}
-                title="CV preview"
+              <PageCanvas
+                parts={parts}
                 size={state.doc.style.pageSize}
                 zoom={zoom}
                 onFit={setFit}
+                selected={selectedKey}
               />
             </Box>
           </Box>

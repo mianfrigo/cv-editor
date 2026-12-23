@@ -1,22 +1,18 @@
-import {
-  type CvDoc,
-  FONT_PATTERN,
-  PAGE_SIZES,
-  PHOTO_PATTERN,
-  type Section,
-  type SkillItem,
-} from "@cv/schema";
+import { type CvDoc, FONT_PATTERN, PAGE_SIZES, PHOTO_PATTERN, type Section } from "@cv/schema";
 
-import { fontLinks } from "./fonts.ts";
+import { renderSectionEdit } from "./edit.ts";
+import { fontLinks, fontsHref } from "./fonts.ts";
+import { esc, skill, webHref } from "./markup.ts";
 import { getTemplate, type Template, templates } from "./templates.ts";
 
-export { type CvFont, FONTS } from "./fonts.ts";
+export { type CvFont, FONTS, fontsHref } from "./fonts.ts";
+export { webHref } from "./markup.ts";
 export { getTemplate, type Template, templates };
 
 const base = `
 * { box-sizing: border-box; }
-html, body { margin: 0; }
-body { font-family: var(--font); color: var(--text); background: var(--background);
+.cv-html, .cv-body { margin: 0; }
+.cv-body { font-family: var(--font); color: var(--text); background: var(--background);
   font-size: var(--size); line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page { width: var(--page-w); min-height: var(--page-h); zoom: var(--zoom); padding: 16mm; }
 h1 { font-family: var(--header-font); font-size: 22pt; margin: 0; line-height: 1.1; }
@@ -82,8 +78,26 @@ function mix(a: string, b: string, t: number): string {
     .join("")}`;
 }
 
-/** Render a CV to a complete HTML document. Used by the browser preview and the PDF. */
-export function renderCv(doc: CvDoc, title = "CV"): string {
+/** The pieces of a rendered CV: the CSS, the page markup and the font links, kept apart. */
+export type RenderParts = {
+  lang: string;
+  /** `<link>` tags for the web fonts, for a standalone document. */
+  links: string;
+  /** The same fonts as one stylesheet address (null for system fonts), for a page that hosts the CV. */
+  fontsHref: string | null;
+  css: string;
+  body: string;
+};
+
+/** `shadow` wraps the page the way a standalone document wraps it, for showing the CV inside a shadow root. */
+export type RenderOptions = {
+  shadow?: boolean;
+  /** Mark the page up for editing in place (fields, placeholders, add boxes). Not for printing. */
+  edit?: boolean;
+};
+
+/** Render a CV as separate CSS and markup. `renderCv` joins them into a document. */
+export function renderParts(doc: CvDoc, opts: RenderOptions = {}): RenderParts {
   const t = getTemplate(doc.template);
   const style = { ...t.defaults, ...doc.style };
   // Stored documents may predate the schema check, so never let a bad stack reach the CSS.
@@ -92,14 +106,20 @@ export function renderCv(doc: CvDoc, title = "CV"): string {
   style.font = safe(style.font, t.defaults.font);
   style.headerFont = safe(style.headerFont, style.font);
   const secondary = style.secondary ?? "color-mix(in srgb, var(--text) 62%, var(--background))";
-  const vars = `:root{--accent:${style.accent};--text:${style.text};--background:${style.background};--font:${style.font};--header-font:${style.headerFont ?? style.font};--secondary:${secondary};--link:${style.link ?? "var(--accent)"};--size:${style.fontSize ?? 14}px;--on-accent:${onAccent(style.accent)};}`;
+  const vars = `:host,:root{--accent:${style.accent};--text:${style.text};--background:${style.background};--font:${style.font};--header-font:${style.headerFont ?? style.font};--secondary:${secondary};--link:${style.link ?? "var(--accent)"};--size:${style.fontSize ?? 14}px;--on-accent:${onAccent(style.accent)};}`;
   const paper = PAGE_SIZES[style.pageSize ?? "a4"];
   const mm = (n: number) => `${+(n / paper.scale).toFixed(2)}mm`;
-  const page = `@page{size:${paper.w}mm ${paper.h}mm;margin:0}:root{--zoom:${paper.scale};--sheet-h:${paper.h}mm;--page-w:${mm(paper.w)};--page-h:${mm(paper.h)}}`;
+  const page = `@page{size:${paper.w}mm ${paper.h}mm;margin:0}:host,:root{--zoom:${paper.scale};--sheet-h:${paper.h}mm;--page-w:${mm(paper.w)};--page-h:${mm(paper.h)}}`;
   const numbers = style.pageNumbers ? pageNumbers(secondary, style.font, mm(paper.h - 10)) : "";
   const links = fontLinks([style.font, style.headerFont ?? style.font]);
   const list = (keys: string[]) =>
-    keys.map((k) => (doc.sections[k] ? tag(k, renderSection(doc.sections[k], t)) : "")).join("");
+    keys
+      .map((k) =>
+        doc.sections[k]
+          ? tag(k, (opts.edit ? renderSectionEdit : renderSection)(doc.sections[k], t))
+          : "",
+      )
+      .join("");
 
   const isProfile = (k: string) => doc.sections[k]?.type === "profile";
   const all = [...doc.layout.side, ...doc.layout.main];
@@ -117,7 +137,25 @@ export function renderCv(doc: CvDoc, title = "CV"): string {
     ]);
   }
 
-  return `<!doctype html><html lang="${doc.language ?? "en"}"><head><meta charset="utf-8"><title>${esc(title)}</title>${links}<style>${vars}${page}${base}${t.css}${numbers}</style></head><body><div class="page">${body}</div></body></html>`;
+  const css = `${vars}${page}${base}${t.css}${numbers}`;
+  const pageHtml = `<div class="page">${body}</div>`;
+  return {
+    lang: doc.language ?? "en",
+    links,
+    fontsHref: fontsHref([style.font, style.headerFont ?? style.font]),
+    css: opts.shadow
+      ? `:host{all:initial;display:flow-root}.cv-html,.cv-body{display:flow-root}${css}`
+      : css,
+    body: opts.shadow
+      ? `<div class="cv-html"><div class="cv-body">${pageHtml}</div></div>`
+      : pageHtml,
+  };
+}
+
+/** Render a CV to a complete HTML document. Used by the PDF and the thumbnails. */
+export function renderCv(doc: CvDoc, title = "CV"): string {
+  const p = renderParts(doc);
+  return `<!doctype html><html lang="${p.lang}" class="cv-html"><head><meta charset="utf-8"><title>${esc(title)}</title>${p.links}<style>${p.css}</style></head><body class="cv-body">${p.body}</body></html>`;
 }
 
 /** Marks a section with its key so the editor can highlight the one being edited. */
@@ -152,18 +190,18 @@ function renderSection(s: Section, t: Template): string {
   }
 }
 
-/** Emails and web addresses become links (styled by the Link colour); anything else stays text. */
-function contactItem(c: string): string {
-  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) return `<a href="mailto:${esc(c)}">${esc(c)}</a>`;
-  const href = webHref(c);
-  return href ? `<a href="${esc(href)}">${esc(c)}</a>` : esc(c);
+/** One `@` with text before it, no spaces, and a dot with text on both sides in the domain. Linear time. */
+function isEmail(c: string): boolean {
+  const at = c.indexOf("@");
+  const domain = c.slice(at + 1);
+  return at > 0 && !/\s/.test(c) && !domain.includes("@") && domain.slice(1, -1).includes(".");
 }
 
-/** An http(s) address, with https:// added when missing; null for anything else (never javascript:). */
-export function webHref(url: string): string | null {
-  const u = url.trim();
-  if (!/^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(u)) return null;
-  return /^https?:/i.test(u) ? u : `https://${u}`;
+/** Emails and web addresses become links (styled by the Link colour); anything else stays text. */
+function contactItem(c: string): string {
+  if (isEmail(c)) return `<a href="mailto:${esc(c)}">${esc(c)}</a>`;
+  const href = webHref(c);
+  return href ? `<a href="${esc(href)}">${esc(c)}</a>` : esc(c);
 }
 
 /** The organisation name, linked when it has a usable address. */
@@ -176,26 +214,9 @@ function orgName(org: string, url = ""): string {
 function pageNumbers(color: string, font: string, printHeight: string): string {
   return `
 @page { margin: 0 0 10mm; @bottom-center { content: counter(page); font: 8pt ${font}; color: ${color}; } }
-html { background-color: var(--background); }
-@media print { :root { --page-h: ${printHeight}; } }
+.cv-html { background-color: var(--background); }
+@media print { :host,:root { --page-h: ${printHeight}; } }
 @media screen { .page { position: relative; } .page::after { content: "1"; position: absolute; left: 0; right: 0; bottom: 4mm; text-align: center; font-size: 8pt; color: ${color}; } }`;
-}
-
-function esc(s: string): string {
-  return s.replace(
-    /[&<>"']/g,
-    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string,
-  );
-}
-
-function skill(i: SkillItem, mode: Template["skills"]): string {
-  const name = esc(i.name);
-  if (mode === "tags") return `<li>${name}</li>`;
-  if (mode === "rings")
-    return `<li><span class="ring" role="img" aria-label="${i.level} of 5">${i.level}</span><span>${name}</span></li>`;
-  if (mode === "bars")
-    return `<li><span>${name}</span><span class="bar" role="img" aria-label="${i.level} of 5"><i style="width:${i.level * 20}%"></i></span></li>`;
-  return `<li><span>${name}</span><span class="dots" aria-label="${i.level} of 5">${"●".repeat(i.level)}${"○".repeat(5 - i.level)}</span></li>`;
 }
 
 /** White or near-black, whichever reads better on the accent colour. */

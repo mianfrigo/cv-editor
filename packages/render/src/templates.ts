@@ -31,7 +31,7 @@ const garamond = "Garamond, 'Palatino Linotype', 'Book Antiqua', Georgia, serif"
  * pages, because Chromium does not stretch grid items across page breaks.
  */
 const sideBg = (mm: number, color: string, right = false) =>
-  `html { background: linear-gradient(to ${right ? "left" : "right"}, ${color} 0 calc(${mm}mm * var(--zoom)), var(--background) calc(${mm}mm * var(--zoom))) 0 0 / 100% var(--sheet-h) repeat-y; }\nbody { background: transparent; }`;
+  `.cv-html { background: linear-gradient(to ${right ? "left" : "right"}, ${color} 0 calc(${mm}mm * var(--zoom)), var(--background) calc(${mm}mm * var(--zoom))) 0 0 / 100% var(--sheet-h) repeat-y; }\n.cv-body { background: transparent; }`;
 const hair = "color-mix(in srgb, var(--text) 18%, transparent)";
 
 export const templates: Template[] = [
@@ -641,8 +641,8 @@ h2 { padding-bottom: 3px; margin-bottom: 9px; color: var(--secondary); font-size
       headerFont: "'Open Sans', 'Segoe UI', Arial, sans-serif",
     },
     css: `
-html { background: linear-gradient(180deg, var(--accent) 0, var(--background) 45%, var(--accent) 100%) !important; }
-body { background: transparent; }
+.cv-html { background: linear-gradient(180deg, var(--accent) 0, var(--background) 45%, var(--accent) 100%) !important; }
+.cv-body { background: transparent; }
 .page { width: calc(var(--page-w) - 28mm); min-height: calc(var(--page-h) - 28mm); margin: 14mm auto; padding: 12mm 10mm; background: color-mix(in srgb, var(--secondary) 48%, transparent); }
 .profile { text-align: center; margin-bottom: 9mm; }
 .profile .photo { width: 28mm; height: 28mm; margin: 0 auto 8px; border: 2px solid var(--text); }
