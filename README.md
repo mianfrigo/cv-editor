@@ -33,10 +33,6 @@ Supabase setup (once):
 The tables have row level security on and no policies, and the API connects as the database
 owner, so Supabase's own data API cannot read them. Do not add policies without a reason.
 
-Moving CVs from the old local database (Better Auth users): sign up in the new app with the same
-email, then run `SOURCE_DATABASE_URL=postgres://cv:cv@localhost:5432/cv pnpm db:import-local`.
-It only reads the old database and can be run again safely.
-
 AI suggestions need Claude API credentials in the API's environment:
 `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`
 
@@ -53,7 +49,6 @@ AI suggestions need Claude API credentials in the API's environment:
 | `pnpm db:migrate`           | Apply migrations                                                 |
 | `pnpm db:seed`              | Sample CV for the account in `SEED_EMAIL`                        |
 | `pnpm db:local-shim`        | Supabase stand-ins (`auth.users`, roles) on a **local** Postgres |
-| `pnpm db:import-local`      | Copy CVs from the old local database into `DATABASE_URL`         |
 
 API database tests run against a throwaway local Postgres, never Supabase:
 

@@ -1,22 +1,15 @@
 import { createMiddleware } from "hono/factory";
-import { createLocalJWKSet, createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from "jose";
+import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from "jose";
 
 export type AuthEnv = { Variables: { userId: string } };
 
 let keys: JWTVerifyGetKey | undefined;
 
-/** The project's public signing keys: fetched (and cached) from Supabase, or given inline for tests. */
-function getKeys() {
-  if (keys) return keys;
-  if (process.env.SUPABASE_JWKS) {
-    keys = createLocalJWKSet(JSON.parse(process.env.SUPABASE_JWKS));
-  } else {
-    const base = process.env.SUPABASE_URL;
-    if (!base) throw new Error("SUPABASE_URL is not set");
-    keys = createRemoteJWKSet(new URL(`${base}/auth/v1/.well-known/jwks.json`));
-  }
-  return keys;
-}
+/** The project's public signing keys: fetched from Supabase on first use, then cached by jose. */
+const getKeys = () =>
+  (keys ??= createRemoteJWKSet(
+    new URL(`${process.env.SUPABASE_URL}/auth/v1/.well-known/jwks.json`),
+  ));
 
 /** The user id (`sub`) of a valid Supabase access token, or undefined. */
 export async function verifyToken(token: string): Promise<string | undefined> {

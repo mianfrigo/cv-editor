@@ -18,13 +18,12 @@ const json = <T>(res: Response) => res.json() as Promise<T>;
 const host = new URL(process.env.DATABASE_URL ?? "postgres://x@invalid/").hostname;
 const hasDb = ["localhost", "127.0.0.1", "::1"].includes(host);
 
-// Tokens are signed with a throwaway key; the API is given its public half instead of Supabase's.
+// Tokens are signed with a throwaway key; the JWKS fetch is answered with its public half.
 const SUPABASE_URL = "https://test-project.supabase.co";
 const { publicKey, privateKey } = await generateKeyPair("ES256");
 process.env.SUPABASE_URL = SUPABASE_URL;
-process.env.SUPABASE_JWKS = JSON.stringify({
-  keys: [{ ...(await exportJWK(publicKey)), kid: "test", alg: "ES256", use: "sig" }],
-});
+const jwks = { keys: [{ ...(await exportJWK(publicKey)), kid: "test", alg: "ES256", use: "sig" }] };
+globalThis.fetch = async () => Response.json(jwks);
 
 const { app } = await import("./app.ts");
 
