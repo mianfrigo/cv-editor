@@ -335,3 +335,23 @@ test("hostile content stays inert in edit mode", () => {
   expect(body).toContain('data-item="a&quot;b"');
   expect(body).toContain("&lt;b&gt;");
 });
+
+test("rich text with only tags, breaks or spaces counts as blank", () => {
+  const doc = starterDoc();
+  const item = { id: "a", title: "", org: "", start: "", end: "" };
+  const blankHtml = [
+    "",
+    "<p></p>",
+    "<p> </p>",
+    "<p><br></p>",
+    "<p>&nbsp;</p>",
+    "<ul><li><p></p></li></ul>",
+  ];
+  doc.sections.experience = {
+    type: "dated",
+    label: "Experience",
+    items: [...blankHtml, "<p>x</p>", "text"].map((html, i) => ({ ...item, id: `i${i}`, html })),
+  };
+  const body = renderParts(doc, { edit: true }).body;
+  expect(body.match(/data-blank="1"/g)).toHaveLength(blankHtml.length);
+});

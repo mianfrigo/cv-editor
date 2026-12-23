@@ -10,7 +10,8 @@ import type { Template } from "./templates.ts";
 const field = (name: string, placeholder: string, text: string, el = "span", cls = "") =>
   `<${el}${cls ? ` class="${cls}"` : ""} data-f="${name}" data-ph="${placeholder}">${esc(text)}</${el}>`;
 
-const blank = (html: string) => html.replace(/<[^>]*>|&nbsp;|\s/g, "") === "";
+/** True when there is no text outside the tags (breaks and non-breaking spaces do not count). */
+const blank = (html: string) => !/(?:^|>)[^<>]*[^\s<>]/.test(html.replaceAll("&nbsp;", " "));
 
 const rich = (html: string) =>
   `<div class="rich" data-f="html" data-rich="1" data-ph="Describe…"${blank(html) ? ' data-blank="1"' : ""}>${html}</div>`;
