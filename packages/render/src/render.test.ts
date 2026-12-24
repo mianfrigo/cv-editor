@@ -388,3 +388,11 @@ test("without a photo the editing page offers an upload box; the CV itself shows
   profile.photo = PIXEL;
   expect(edit(doc)).not.toContain("photo-add");
 });
+
+// Chrome draws the next entry over the current one when a grid row breaks across pages and its list
+// items may not split.
+test("lakeview lets list items split across pages", () => {
+  expect(renderCv({ ...sampleDoc(), template: "lakeview" })).toContain(
+    ".item .rich li { break-inside: auto; }",
+  );
+});
