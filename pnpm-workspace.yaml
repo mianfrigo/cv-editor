@@ -3,6 +3,10 @@ packages:
   - packages/*
 allowBuilds:
   esbuild: true
+overrides:
+  # drizzle-kit still pulls the deprecated @esbuild-kit loader, pinned to a vulnerable esbuild
+  # (GHSA-67mh-4wv8-2f99). Remove once drizzle-kit drops the loader.
+  "@esbuild-kit/core-utils>esbuild": "^0.25.4"
 minimumReleaseAgeExclude:
   - "@anthropic-ai/sdk@1.24.0"
   - hono@5.0.5
