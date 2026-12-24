@@ -2,7 +2,10 @@ import type { CvDoc } from "@cv/schema";
 
 const MAX_DATED = 50;
 const MAX_SKILLS = 100;
-const MAX_LINKS = 10;
+export const MAX_LINKS = 10;
+
+/** An id for a new section or entry. */
+export const newId = () => crypto.randomUUID().slice(0, 8);
 
 /** Moves the item at `from` to position `to`, in place. */
 export function moveItem<T>(list: T[], from: number, to: number) {

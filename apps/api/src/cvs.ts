@@ -2,7 +2,7 @@ import { cvs, cvVersions, db } from "@cv/db";
 import { renderCv } from "@cv/render";
 import { CvPatchable, mergePatch, starterDoc } from "@cv/schema";
 import { and, desc, eq } from "drizzle-orm";
-import { type Context, Hono } from "hono";
+import { Hono } from "hono";
 import { type AuthEnv, requireUser } from "./auth.ts";
 import { htmlToPdf, PdfBusyError } from "./pdf.ts";
 import { sanitizeDoc } from "./sanitize.ts";
@@ -18,19 +18,6 @@ function owned(id: string, userId: string) {
     .from(cvs)
     .where(and(eq(cvs.id, id), eq(cvs.userId, userId)))
     .then((r) => r[0]);
-}
-
-async function sendPdf(c: Context, html: string, disposition: string) {
-  try {
-    const pdf = await htmlToPdf(html);
-    return c.body(new Uint8Array(pdf), 200, {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": disposition,
-    });
-  } catch (e) {
-    if (e instanceof PdfBusyError) return c.json({ error: "busy" }, 503, { "Retry-After": "5" });
-    throw e;
-  }
 }
 
 export const isUuid = (s: string) =>
@@ -161,12 +148,14 @@ export const cvRoutes = new Hono<AuthEnv>()
     const parsed = CvPatchable.safeParse(await c.req.json().catch(() => undefined));
     if (!parsed.success) return c.json({ error: "invalid", issues: parsed.error.issues }, 400);
     const html = renderCv(sanitizeDoc(parsed.data.doc), parsed.data.title);
-    return sendPdf(c, html, `inline; filename="preview.pdf"`);
-  })
-
-  .get("/:id/pdf", async (c) => {
-    const row = await owned(c.req.param("id"), c.var.userId);
-    if (!row) return c.json({ error: "not found" }, 404);
-    const name = row.title.replace(/[^\w.-]+/g, "_") || "cv";
-    return sendPdf(c, renderCv(row.doc, row.title), `attachment; filename="${name}.pdf"`);
+    try {
+      const pdf = await htmlToPdf(html);
+      return c.body(new Uint8Array(pdf), 200, {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `inline; filename="preview.pdf"`,
+      });
+    } catch (e) {
+      if (e instanceof PdfBusyError) return c.json({ error: "busy" }, 503, { "Retry-After": "5" });
+      throw e;
+    }
   });

@@ -1,9 +1,9 @@
 import type { CvDoc } from "@cv/schema";
+import { MAX_LINKS } from "./structure.ts";
 
 /** Where a piece of text lives in the document: a section, optionally one of its entries, and the field. */
 export type FieldRef = { section: string; item?: string; field: string };
 
-const MAX_LINKS = 10;
 const PROFILE_FIELDS = ["fullName", "headline", "email", "phone", "location"];
 const DATED_FIELDS = ["title", "org", "start", "end", "html", "orgUrl"];
 const link = (field: string) => /^link:(\d+)$/.exec(field)?.[1];

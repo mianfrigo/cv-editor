@@ -1,9 +1,8 @@
 import type { AiTask, CvDoc } from "@cv/schema";
 import { Box, Popover } from "@mui/material";
 import { AiAssist } from "./AiAssist.tsx";
+import { newId } from "./structure.ts";
 import { cvToText, htmlToText, textToHtml } from "./text.ts";
-
-const newId = () => crypto.randomUUID().slice(0, 8);
 
 /**
  * The AI box that opens under an entry or section on the page. It asks for the same things the

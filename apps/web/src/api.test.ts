@@ -1,3 +1,4 @@
+import { starterDoc } from "@cv/schema";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ApiError, api, clearOnUserChange } from "./api.ts";
 
@@ -29,7 +30,7 @@ describe("API errors", () => {
 
   test("the PDF export signs a suspended account out too", async () => {
     respond(403, { error: "suspended" });
-    await expect(api.pdf("x")).rejects.toThrow(ApiError);
+    await expect(api.pdf("x", { title: "t", doc: starterDoc() })).rejects.toThrow(ApiError);
     expect(assign).toHaveBeenCalledWith("/login?suspended=1");
   });
 
@@ -40,6 +41,28 @@ describe("API errors", () => {
       code: "Supabase is down",
     });
     expect(signOut).not.toHaveBeenCalled();
+  });
+});
+
+describe("PDF export", () => {
+  const doc = starterDoc();
+  const send = async (title: string) => {
+    const fetch = vi.fn(async (_path: string, _init?: RequestInit) => new Response("%PDF"));
+    vi.stubGlobal("fetch", fetch);
+    await api.pdf("x", { title, doc });
+    return fetch.mock.calls[0] ?? [];
+  };
+
+  test("sends the document on screen, not the saved copy", async () => {
+    const [path, init] = await send("Mine");
+    expect(path).toBe("/api/cvs/x/pdf");
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({ title: "Mine", doc });
+  });
+
+  test("still has a title when the field was cleared", async () => {
+    const [, init] = await send("");
+    expect(JSON.parse(String(init?.body)).title).toBe("Untitled CV");
   });
 });
 

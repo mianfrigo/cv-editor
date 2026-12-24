@@ -1,6 +1,5 @@
 import { getTemplate, renderParts } from "@cv/render";
 import { type CvDoc, diffPatch, LANGUAGES, PAGE_SIZES, type Section } from "@cv/schema";
-import AddIcon from "@mui/icons-material/Add";
 import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
 import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
 import HistoryIcon from "@mui/icons-material/History";
@@ -29,7 +28,7 @@ import { useNavigate, useParams } from "react-router";
 import { api, type Cv } from "../api.ts";
 import { tokens } from "../theme.ts";
 import { dotted, Loading, pagePx, ToolButton, UserMenu, Window } from "../ui.tsx";
-import { AddSectionMenu, type Preset } from "./AddSectionMenu.tsx";
+import { AddSectionButton, type Preset } from "./AddSectionMenu.tsx";
 import { AiPopover } from "./AiPopover.tsx";
 import { Controls, type Target } from "./Controls.tsx";
 import { type FieldRef, pruneLinks, readField, writeField } from "./fields.ts";
@@ -43,6 +42,7 @@ import {
   addLink,
   moveEntry,
   moveSection,
+  newId,
   removeEntry,
   setSkillLevel,
 } from "./structure.ts";
@@ -90,8 +90,6 @@ const initials = (name: string) =>
     .map((w) => w[0]?.toUpperCase())
     .join("");
 
-const newId = () => crypto.randomUUID().slice(0, 8);
-
 const HISTORY_LIMIT = 100;
 const COALESCE_MS = 800;
 
@@ -106,7 +104,6 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   // What the pointer is over on the page, and the page's handle for scrolling to a section.
   const [hover, setHover] = useState<Target>();
   const canvas = useRef<CanvasHandle>(null);
-  const [addMenu, setAddMenu] = useState<HTMLElement | null>(null);
   // The field to put the cursor in after the next redraw (a new entry, a new website).
   const [focus, setFocus] = useState<FieldRef>();
   // The small box open under an entry's link or level button.
@@ -123,10 +120,9 @@ function LoadedEditor({ cv }: { cv: Cv }) {
     anchor: HTMLElement;
   }>();
   const photoInput = useRef<HTMLInputElement>(null);
-  const [photoError, setPhotoError] = useState("");
+  const [error, setError] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   // undefined = fit the width; `fit` is that scale, as last measured.
   // Starts at 110%, except on narrower windows where that page would not fit.
@@ -285,7 +281,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
     try {
       setPhoto(await photoFromFile(file));
     } catch (e) {
-      setPhotoError((e as Error).message);
+      setError((e as Error).message);
     }
   };
   const deleteSection = (key: string) => {
@@ -311,14 +307,14 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   const exportPdf = async () => {
     setExporting(true);
     try {
-      const url = URL.createObjectURL(await api.pdf(cv.id));
+      const url = URL.createObjectURL(await api.pdf(cv.id, current.current));
       const link = document.createElement("a");
       link.href = url;
       link.download = `${state.title.replace(/[^\w.-]+/g, "_") || "cv"}.pdf`;
       link.click();
       URL.revokeObjectURL(url);
     } catch (e) {
-      setExportError((e as Error).message);
+      setError((e as Error).message);
     } finally {
       setExporting(false);
     }
@@ -495,9 +491,9 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           >
             Export PDF
           </Button>
-          <Snackbar open={!!exportError} autoHideDuration={6000} onClose={() => setExportError("")}>
-            <Alert severity="error" onClose={() => setExportError("")}>
-              {exportError}
+          <Snackbar open={!!error} autoHideDuration={6000} onClose={() => setError("")}>
+            <Alert severity="error" onClose={() => setError("")}>
+              {error}
             </Alert>
           </Snackbar>
           <UserMenu />
@@ -680,23 +676,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
                 onUndo={undo}
                 onRedo={redo}
               />
-              <Button
-                variant="outlined"
-                startIcon={<AddIcon />}
-                onClick={(e) => setAddMenu(e.currentTarget)}
-                sx={{
-                  mt: 2,
-                  width: "100%",
-                  height: 44,
-                  borderStyle: "dashed",
-                  borderWidth: 1.5,
-                  color: "text.secondary",
-                  bgcolor: "transparent",
-                  "&:hover": { borderWidth: 1.5, borderStyle: "dashed", bgcolor: tokens.soft },
-                }}
-              >
-                Add section
-              </Button>
+              <AddSectionButton onAdd={addSection} sx={{ mt: 2, width: "100%" }} />
               <input
                 ref={photoInput}
                 type="file"
@@ -763,20 +743,6 @@ function LoadedEditor({ cv }: { cv: Cv }) {
                   }}
                 />
               )}
-              <Snackbar
-                open={!!photoError}
-                autoHideDuration={6000}
-                onClose={() => setPhotoError("")}
-              >
-                <Alert severity="error" onClose={() => setPhotoError("")}>
-                  {photoError}
-                </Alert>
-              </Snackbar>
-              <AddSectionMenu
-                anchor={addMenu}
-                onClose={() => setAddMenu(null)}
-                onAdd={addSection}
-              />
             </Box>
           </Box>
           <ZoomBar

@@ -224,12 +224,7 @@ function CvCard({ cv, onDelete }: { cv: Cv; onDelete: () => void }) {
               boxShadow: `0 0 0 1px ${tokens.line}`,
             }}
           >
-            <PageFrame
-              html={html}
-              title={`${cv.title} preview`}
-              size={cv.doc.style.pageSize}
-              thumb
-            />
+            <PageFrame html={html} title={`${cv.title} preview`} size={cv.doc.style.pageSize} />
           </Box>
         </Box>
         <CardContent sx={{ pt: 1.5 }}>

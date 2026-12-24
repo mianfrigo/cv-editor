@@ -5,8 +5,8 @@ import { fontLinks, fontsHref } from "./fonts.ts";
 import { esc, skill, webHref } from "./markup.ts";
 import { getTemplate, type Template, templates } from "./templates.ts";
 
-export { type CvFont, FONTS, fontsHref } from "./fonts.ts";
-export { webHref } from "./markup.ts";
+export { FONTS, fontsHref } from "./fonts.ts";
+export { esc, webHref } from "./markup.ts";
 export { getTemplate, type Template, templates };
 
 const base = `
