@@ -660,6 +660,8 @@ section > .rich, section > .skills { padding-left: 36mm; }
 .item-head .dates { grid-column: 1; grid-row: 2; padding-right: 5mm; text-align: right; font-size: 7.5pt; color: var(--text); opacity: .75; }
 .org { grid-column: 1; grid-row: 1; padding-right: 5mm; text-align: right; font-size: 8pt; font-style: normal; opacity: .85; }
 .item .rich { grid-column: 2; grid-row: 2 / span 2; padding-left: 6mm; font-size: 9pt; }
+/* A list item kept whole inside this grid makes Chrome print the next entry over this one. */
+.item .rich li { break-inside: auto; }
 .skills { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 8mm; }
 .skills.bars li { display: block; margin: 0; font-size: 8pt; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .bar { width: 100%; height: 2px; margin-top: 4px; border-radius: 0; background: color-mix(in srgb, var(--text) 25%, transparent); }
