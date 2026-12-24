@@ -40,7 +40,7 @@ export function PdfPreview(props: {
     setUrl(undefined);
     setError(false);
     api
-      .previewPdf(id, { title, doc })
+      .pdf(id, { title, doc })
       .then((blob) => {
         if (cancelled) return;
         objectUrl = URL.createObjectURL(blob);

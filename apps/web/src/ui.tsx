@@ -12,7 +12,7 @@ import {
   Typography,
 } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useMe } from "./api.ts";
 import { supabase, useSession } from "./supabase.ts";
@@ -165,24 +165,13 @@ export function UserMenu() {
 }
 
 /**
- * An A4 page shown at a width that fits its box. The same HTML becomes the PDF, so what is
- * shown here is what prints. `thumb` crops to one page and ignores the pointer.
+ * The first page of a CV, shrunk to fit its box. The same HTML becomes the PDF, so what is shown
+ * here is what prints. It ignores the pointer and runs no scripts.
  */
-export function PageFrame(props: {
-  html: string;
-  title: string;
-  thumb?: boolean;
-  pad?: number;
-  size?: PageSize;
-  /** Show at this scale (1 = real size) instead of fitting the width. */
-  zoom?: number;
-  /** Told the fit-to-width scale whenever it changes and no zoom is set. */
-  onFit?: (scale: number) => void;
-}) {
+export function PageFrame(props: { html: string; title: string; size?: PageSize }) {
   const { w: PW, h: PH } = pagePx(props.size);
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
-  const [height, setHeight] = useState(PH);
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -193,51 +182,31 @@ export function PageFrame(props: {
     return () => ro.disconnect();
   }, []);
 
-  const fit = width ? Math.min(1, (width - 2 * (props.pad ?? 0)) / PW) : 0.5;
-  const scale = props.zoom ?? fit;
-  const { zoom, onFit } = props;
-  useEffect(() => {
-    if (zoom === undefined && width) onFit?.(fit);
-  }, [fit, width, zoom, onFit]);
-  const h = props.thumb ? PH : height;
+  const scale = width ? Math.min(1, width / PW) : 0.5;
   return (
     <Box ref={box} sx={{ width: "100%" }}>
       <Box
         sx={{
           width: PW * scale,
-          height: h * scale,
+          height: PH * scale,
           mx: "auto",
           bgcolor: "#fff",
           overflow: "hidden",
-          borderRadius: props.thumb ? 0 : "6px",
-          boxShadow: props.thumb
-            ? "none"
-            : "0 1px 2px rgba(20,40,90,.08), 0 20px 40px -20px rgba(20,40,90,.3)",
         }}
       >
         <iframe
           title={props.title}
-          // Same-origin lets us measure a multi-page document; no scripts can run in it.
-          sandbox="allow-same-origin"
+          sandbox=""
           srcDoc={props.html}
-          tabIndex={props.thumb ? -1 : undefined}
-          onLoad={(e) => {
-            const doc = e.currentTarget.contentDocument;
-            if (!doc) return;
-            const measure = () => setHeight(Math.max(PH, doc.documentElement.scrollHeight));
-            measure();
-            // Web fonts arrive after load and can reflow the page: measure again, or the frame
-            // ends up a few pixels short and shows scrollbars.
-            doc.fonts.addEventListener("loadingdone", measure);
-          }}
+          tabIndex={-1}
           style={{
             width: PW,
-            height: h,
+            height: PH,
             border: 0,
             display: "block",
             transform: `scale(${scale})`,
             transformOrigin: "0 0",
-            pointerEvents: props.thumb ? "none" : "auto",
+            pointerEvents: "none",
           }}
         />
       </Box>

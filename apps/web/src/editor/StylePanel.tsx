@@ -86,30 +86,26 @@ export function StylePanel(props: {
 
         <Typography sx={{ fontWeight: 800, mb: 1 }}>Font</Typography>
         <Stack spacing={1.25} sx={{ mb: 1.75 }}>
-          <TextField
-            select
-            label="Header"
-            value={style.headerFont}
-            onChange={(e) => props.setStyle({ headerFont: e.target.value })}
-          >
-            {fontOptions(style.headerFont).map((f) => (
-              <MenuItem key={f.value} value={f.value} sx={{ fontFamily: f.value }}>
-                {f.label}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            select
-            label="Body"
-            value={style.font}
-            onChange={(e) => props.setStyle({ font: e.target.value })}
-          >
-            {fontOptions(style.font).map((f) => (
-              <MenuItem key={f.value} value={f.value} sx={{ fontFamily: f.value }}>
-                {f.label}
-              </MenuItem>
-            ))}
-          </TextField>
+          {(
+            [
+              ["Header", "headerFont"],
+              ["Body", "font"],
+            ] as const
+          ).map(([label, token]) => (
+            <TextField
+              key={token}
+              select
+              label={label}
+              value={style[token]}
+              onChange={(e) => props.setStyle({ [token]: e.target.value })}
+            >
+              {fontOptions(style[token]).map((f) => (
+                <MenuItem key={f.value} value={f.value} sx={{ fontFamily: f.value }}>
+                  {f.label}
+                </MenuItem>
+              ))}
+            </TextField>
+          ))}
           <Box>
             <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
               Body font size

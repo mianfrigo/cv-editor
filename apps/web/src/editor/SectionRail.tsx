@@ -1,66 +1,44 @@
 import type { Section } from "@cv/schema";
-import AddIcon from "@mui/icons-material/Add";
-import { Box, Button, ButtonBase, Stack, Typography } from "@mui/material";
-import { useState } from "react";
+import { Box, ButtonBase, Stack, Typography } from "@mui/material";
 import { tokens } from "../theme.ts";
-import { AddSectionMenu, type Preset } from "./AddSectionMenu.tsx";
+import { AddSectionButton, type Preset } from "./AddSectionMenu.tsx";
 
-export const sectionLabel = (s: Section) => (s.type === "profile" ? "Profile" : s.label);
+const sectionLabel = (s: Section) => (s.type === "profile" ? "Profile" : s.label);
 
-const line = (w: string, strong = false) => (
-  <Box
-    sx={{
-      height: strong ? 7 : 5,
-      width: w,
-      borderRadius: 3,
-      bgcolor: strong ? "#8fa3c6" : "#cdd6e6",
-      mb: 0.75,
-    }}
-  />
-);
+/** Bar widths of each section's sketch. A 60% bar stands for a heading. */
+const LINES: Record<Section["type"], string[]> = {
+  profile: ["60%", "84%", "48%"],
+  text: ["60%", "84%", "84%", "48%"],
+  dated: ["60%", "84%", "48%", "60%", "84%"],
+  skills: ["60%"],
+};
 
 /** A tiny sketch of what the section looks like on the page. */
 function Sketch({ type }: { type: Section["type"] }) {
-  switch (type) {
-    case "profile":
-      return (
-        <>
-          {line("60%", true)}
-          {line("84%")}
-          {line("48%")}
-        </>
-      );
-    case "text":
-      return (
-        <>
-          {line("60%", true)}
-          {line("84%")}
-          {line("84%")}
-          {line("48%")}
-        </>
-      );
-    case "dated":
-      return (
-        <>
-          {line("60%", true)}
-          {line("84%")}
-          {line("48%")}
-          {line("60%", true)}
-          {line("84%")}
-        </>
-      );
-    case "skills":
-      return (
-        <>
-          {line("60%", true)}
-          <Stack direction="row" spacing={0.5}>
-            {[0, 1, 2, 3].map((i) => (
-              <Box key={i} sx={{ width: 28, height: 11, borderRadius: 3, bgcolor: "#dbe5f6" }} />
-            ))}
-          </Stack>
-        </>
-      );
-  }
+  return (
+    <>
+      {LINES[type].map((width, i) => (
+        <Box
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list
+          key={i}
+          sx={{
+            height: width === "60%" ? 7 : 5,
+            width,
+            borderRadius: 3,
+            bgcolor: width === "60%" ? "#8fa3c6" : "#cdd6e6",
+            mb: 0.75,
+          }}
+        />
+      ))}
+      {type === "skills" && (
+        <Stack direction="row" spacing={0.5}>
+          {[0, 1, 2, 3].map((i) => (
+            <Box key={i} sx={{ width: 28, height: 11, borderRadius: 3, bgcolor: "#dbe5f6" }} />
+          ))}
+        </Stack>
+      )}
+    </>
+  );
 }
 
 export function SectionRail(props: {
@@ -69,7 +47,6 @@ export function SectionRail(props: {
   onSelect: (key: string) => void;
   onAdd: (preset: Preset) => void;
 }) {
-  const [menu, setMenu] = useState<HTMLElement | null>(null);
   return (
     <Box
       component="nav"
@@ -154,25 +131,11 @@ export function SectionRail(props: {
             </ButtonBase>
           );
         })}
-        <Button
-          variant="outlined"
-          startIcon={<AddIcon />}
-          onClick={(e) => setMenu(e.currentTarget)}
-          sx={{
-            flex: "none",
-            width: { xs: 160, lg: "100%" },
-            height: 44,
-            borderStyle: "dashed",
-            borderWidth: 1.5,
-            color: "text.secondary",
-            bgcolor: "transparent",
-            "&:hover": { borderWidth: 1.5, borderStyle: "dashed", bgcolor: tokens.soft },
-          }}
-        >
-          Add section
-        </Button>
+        <AddSectionButton
+          onAdd={props.onAdd}
+          sx={{ flex: "none", width: { xs: 160, lg: "100%" } }}
+        />
       </Stack>
-      <AddSectionMenu anchor={menu} onClose={() => setMenu(null)} onAdd={props.onAdd} />
     </Box>
   );
 }

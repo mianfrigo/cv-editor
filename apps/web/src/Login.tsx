@@ -97,7 +97,7 @@ export function Login() {
           }}
         >
           <Box sx={{ height: 430, overflow: "hidden" }}>
-            <PageFrame html={hero} title="Sample CV" thumb />
+            <PageFrame html={hero} title="Sample CV" />
           </Box>
         </Paper>
         <Typography

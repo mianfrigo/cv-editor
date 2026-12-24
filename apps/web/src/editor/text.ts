@@ -1,6 +1,5 @@
+import { esc } from "@cv/render";
 import type { CvDoc } from "@cv/schema";
-
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Plain text from the AI into the HTML the rich-text fields hold: "- " lines become a list. */
 export function textToHtml(text: string): string {

@@ -84,24 +84,19 @@ export const api = {
   versions: (id: string) => call<Version[]>(`/api/cvs/${id}/versions`),
   restore: (id: string, versionId: string) =>
     call<Cv>(`/api/cvs/${id}/versions/${versionId}/restore`, { method: "POST" }),
-  /** The saved CV as a PDF. */
-  pdf: async (id: string) => {
-    const res = await fetchPdf(`/api/cvs/${id}/pdf`, { headers: await authHeader() });
+  /** The PDF of the document as it is on screen, unsaved edits included. */
+  pdf: async (id: string, { title, doc }: { title: string; doc: CvDoc }) => {
+    const res = await fetchPdf(`/api/cvs/${id}/pdf`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await authHeader()) },
+      // The server wants a title; the field can be cleared while typing a new one.
+      body: JSON.stringify({ title: title || "Untitled CV", doc }),
+    });
     if (!res.ok)
       throw await failure(
         res,
         res.status === 503 ? "Busy, try again in a moment." : `PDF export: ${res.status}`,
       );
-    return res.blob();
-  },
-  /** The PDF of the given (possibly unsaved) document. */
-  previewPdf: async (id: string, body: { title: string; doc: CvDoc }) => {
-    const res = await fetchPdf(`/api/cvs/${id}/pdf`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...(await authHeader()) },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) throw await failure(res, `PDF preview: ${res.status}`);
     return res.blob();
   },
 };

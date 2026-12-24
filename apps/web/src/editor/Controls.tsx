@@ -12,14 +12,24 @@ import { Button, IconButton, Paper, Tooltip } from "@mui/material";
 /** What the pointer is over: a section, one entry of it, or one field (the photo). */
 export type Target = { section: string; item?: string; field?: string };
 
-type Action = { label: string; icon: React.ReactNode; disabled?: boolean; run: () => void };
+type Action = {
+  label: string;
+  icon: React.ReactNode;
+  disabled?: boolean;
+  run: (button: HTMLElement) => void;
+};
 
 /** One small round button; a disabled one sits in a span so its tooltip still works. */
 function Tool({ label, icon, disabled, run }: Action) {
   return (
     <Tooltip title={label}>
       <span>
-        <IconButton size="small" aria-label={label} disabled={disabled} onClick={run}>
+        <IconButton
+          size="small"
+          aria-label={label}
+          disabled={disabled}
+          onClick={(e) => run(e.currentTarget)}
+        >
           {icon}
         </IconButton>
       </span>
@@ -105,13 +115,13 @@ export function Controls(props: {
     sectionActions.push({
       label: section.photo ? "Replace photo" : "Add photo",
       icon: <PhotoCameraOutlined fontSize="small" />,
-      run: on.pickPhoto,
+      run: () => on.pickPhoto(),
     });
     if (section.photo)
       sectionActions.push({
         label: "Remove picture",
         icon: <DeleteOutlined fontSize="small" />,
-        run: on.removePhoto,
+        run: () => on.removePhoto(),
       });
   } else {
     sectionActions.push(
@@ -136,6 +146,17 @@ export function Controls(props: {
   const skills = section.type === "skills";
   const entryActions: Action[] = item
     ? [
+        skills
+          ? {
+              label: "Skill level",
+              icon: <TuneOutlined fontSize="small" />,
+              run: (button) => on.openLevel(button, key, item),
+            }
+          : {
+              label: "Edit link",
+              icon: <InsertLinkOutlined fontSize="small" />,
+              run: (button) => on.openLink(button, key, item),
+            },
         {
           label: "Move entry up",
           icon: <ArrowUpward fontSize="small" />,
@@ -186,14 +207,10 @@ export function Controls(props: {
     <>
       <Bar label="Section" rect={rect} top={Math.max(-4, rect.top - 30)} actions={sectionActions} />
       {item && itemRect && (
-        <EntryBar
+        <Bar
+          label="Entry"
           rect={itemRect}
-          lead={
-            skills
-              ? { label: "Skill level", icon: <TuneOutlined fontSize="small" /> }
-              : { label: "Edit link", icon: <InsertLinkOutlined fontSize="small" /> }
-          }
-          onLead={(el) => (skills ? on.openLevel : on.openLink)(el, key, item)}
+          top={Math.max(-4, itemRect.top - 14)}
           actions={entryActions}
         />
       )}
@@ -243,46 +260,5 @@ export function Controls(props: {
         </Button>
       )}
     </>
-  );
-}
-
-/** The entry's bar; its first button opens a box, so it hands the clicked button on to anchor it. */
-function EntryBar(props: {
-  rect: DOMRect;
-  lead: { label: string; icon: React.ReactNode };
-  onLead: (anchor: HTMLElement) => void;
-  actions: Action[];
-}) {
-  return (
-    <Paper
-      elevation={4}
-      role="toolbar"
-      aria-label="Entry"
-      sx={{
-        position: "absolute",
-        left: props.rect.right,
-        top: Math.max(-4, props.rect.top - 14),
-        transform: "translateX(-100%)",
-        display: "flex",
-        gap: 0.25,
-        p: 0.25,
-        borderRadius: 2,
-        pointerEvents: "auto",
-        zIndex: 2,
-      }}
-    >
-      <Tooltip title={props.lead.label}>
-        <IconButton
-          size="small"
-          aria-label={props.lead.label}
-          onClick={(e) => props.onLead(e.currentTarget)}
-        >
-          {props.lead.icon}
-        </IconButton>
-      </Tooltip>
-      {props.actions.map((a) => (
-        <Tool key={a.label} {...a} />
-      ))}
-    </Paper>
   );
 }

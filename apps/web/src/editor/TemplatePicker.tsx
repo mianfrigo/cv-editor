@@ -85,7 +85,7 @@ export function TemplatePicker(props: {
                     ".MuiButtonBase-root:hover > &": { borderColor: "primary.main" },
                   }}
                 >
-                  <PageFrame html={html} title={`${t.name} template preview`} thumb />
+                  <PageFrame html={html} title={`${t.name} template preview`} />
                   {on && (
                     <Box
                       sx={{
