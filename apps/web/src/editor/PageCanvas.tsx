@@ -1,8 +1,18 @@
 import type { RenderParts } from "@cv/render";
 import type { PageSize } from "@cv/schema";
 import { Box } from "@mui/material";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { pagePx } from "../ui.tsx";
+import type { Target } from "./Controls.tsx";
 import { canvasCss } from "./canvasCss.ts";
 import { cleanText, type FieldRef } from "./fields.ts";
 import { InlineRich } from "./InlineRich.tsx";
@@ -33,12 +43,37 @@ function focusField(root: ShadowRoot, ref: FieldRef) {
   s?.addRange(range);
 }
 
-/** Outlines one section; a redraw wipes the outline, so this runs after every write too. */
-function mark(root: ShadowRoot | null | undefined, key: string | undefined) {
+/** Outlines one section with a class; a redraw wipes it, so this runs after every write too. */
+function mark(root: ShadowRoot | null | undefined, cls: string, key: string | undefined) {
   if (!root) return;
-  for (const el of root.querySelectorAll("[data-s].selected")) el.classList.remove("selected");
-  if (key) root.querySelector(`[data-s="${CSS.escape(key)}"]`)?.classList.add("selected");
+  for (const el of root.querySelectorAll(`[data-s].${cls}`)) el.classList.remove(cls);
+  if (key) root.querySelector(`[data-s="${CSS.escape(key)}"]`)?.classList.add(cls);
 }
+
+/** The elements that actually have a box: the element itself, or, for `display: contents`, its descendants. */
+function boxes(el: Element): Element[] {
+  if (getComputedStyle(el).display !== "contents") return [el];
+  return [...el.children].flatMap(boxes);
+}
+
+/** Where an element is on screen. A section some templates lay out as `display: contents` has no box of its own, so its children's boxes are joined. */
+function screenRect(el: Element): DOMRect | undefined {
+  const rs = boxes(el)
+    .map((b) => b.getBoundingClientRect())
+    .filter((r) => r.width || r.height);
+  if (!rs.length) return;
+  const left = Math.min(...rs.map((r) => r.left));
+  const top = Math.min(...rs.map((r) => r.top));
+  const right = Math.max(...rs.map((r) => r.right));
+  const bottom = Math.max(...rs.map((r) => r.bottom));
+  return new DOMRect(left, top, right - left, bottom - top);
+}
+
+/** A button on the page was pressed: add an entry or a website to a section, or choose the photo. */
+export type PageAction = { type: "add-entry" | "add-link" | "photo"; section: string };
+
+/** What the page lets its owner do from outside. */
+export type CanvasHandle = { scrollTo: (section: string) => void };
 
 /** Where a typed-in element lives, read from the markers the edit markup puts on it. */
 function refOf(el: Element): FieldRef | undefined {
@@ -87,6 +122,17 @@ export function PageCanvas(props: {
   onFit?: (scale: number) => void;
   /** Key of the section to outline. */
   selected?: string;
+  /** The section the pointer is over, outlined lightly. */
+  hover?: string;
+  /** The pointer moved onto a section or entry (or a tap on touch), or left the page. */
+  onHover?: (target: Target | undefined) => void;
+  /** An add box or the photo was clicked. */
+  onAction?: (action: PageAction) => void;
+  /** A section was clicked or focused. */
+  onSelect?: (section: string) => void;
+  /** Drawn over the page; gets a function that finds a target's rectangle in the page's own coordinates. */
+  overlay?: (rectOf: (t: Target) => DOMRect | undefined) => ReactNode;
+  ref?: Ref<CanvasHandle>;
   /** A description was edited: its new html. */
   onRich?: (ref: FieldRef, html: string) => void;
   /** A plain field was typed in: its new text. */
@@ -114,6 +160,14 @@ export function PageCanvas(props: {
   const { w: PW, h: PH } = pagePx(props.size);
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
+  const hoverRef = useRef(props.hover);
+  hoverRef.current = props.hover;
+  const lastHover = useRef<string | undefined>(undefined);
+  // The focus request already carried out, so a later redraw does not pull focus back to it.
+  const focused = useRef<FieldRef | undefined>(undefined);
+  // Bumped whenever the page may have moved, so the overlay is drawn again at the new place.
+  const [, moved] = useReducer((n: number) => n + 1, 0);
+  const sized = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -132,9 +186,19 @@ export function PageCanvas(props: {
   useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setHeight(Math.max(PH, el.offsetHeight)));
+    const ro = new ResizeObserver(() => {
+      setHeight(Math.max(PH, el.offsetHeight));
+      moved();
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    // A zoom changes the size of this box without changing the page's own size.
+    if (sized.current) ro.observe(sized.current);
+    // Fonts arriving move text without any element changing size.
+    document.fonts.addEventListener("loadingdone", moved);
+    return () => {
+      ro.disconnect();
+      document.fonts.removeEventListener("loadingdone", moved);
+    };
   }, [PH]);
 
   useLayoutEffect(() => {
@@ -155,12 +219,17 @@ export function PageCanvas(props: {
     root.innerHTML = html;
     el.style.minHeight = "";
     makeEditable(root);
-    mark(root, selectedRef.current);
+    mark(root, "selected", selectedRef.current);
+    mark(root, "hover", hoverRef.current);
+    moved();
     ensureFonts(parts.fontsHref);
     const back = refocus.current;
     refocus.current = undefined;
-    const want = back && Date.now() - back.at < 500 ? back.ref : handlers.current.focusRequest;
+    const asked = handlers.current.focusRequest;
+    const fresh = asked && asked !== focused.current ? asked : undefined;
+    const want = back && Date.now() - back.at < 500 ? back.ref : fresh;
     if (want) focusField(root, want);
+    if (fresh) focused.current = fresh;
   }, [parts, nonce]);
 
   // Typing, pasting and keys on plain fields, handled once for the whole page.
@@ -187,9 +256,42 @@ export function PageCanvas(props: {
       typing.current = true;
       setRich((cur) => (cur?.host === h ? cur : { ref, host: h, value: h.innerHTML }));
     };
+    const at = (e: Event) => {
+      const t = e.target as Element | null;
+      const section = t?.closest?.("[data-s]")?.getAttribute("data-s");
+      if (!section) return;
+      const item = t?.closest?.("[data-item]")?.getAttribute("data-item") ?? undefined;
+      const field = t?.closest?.('[data-f="photo"]') ? "photo" : undefined;
+      return { section, item, field } satisfies Target;
+    };
+    const over = (e: Event) => {
+      const target = at(e);
+      if (!target) return;
+      const k = `${target.section}/${target.item ?? ""}/${target.field ?? ""}`;
+      if (k === lastHover.current) return;
+      lastHover.current = k;
+      handlers.current.onHover?.(target);
+    };
+    const pick = (e: Event) => {
+      over(e);
+      const target = at(e);
+      if (!target) return;
+      handlers.current.onSelect?.(target.section);
+      if (e.type !== "click") return;
+      const hit = (e.target as Element).closest?.<HTMLElement>("[data-action], [data-f=photo]");
+      const type = hit?.dataset.action ?? (hit ? "photo" : undefined);
+      if (type)
+        handlers.current.onAction?.({ type: type as PageAction["type"], section: target.section });
+    };
+    root.addEventListener("pointermove", over);
+    root.addEventListener("focusin", pick);
+    root.addEventListener("click", pick);
     root.addEventListener("focusin", open);
     root.addEventListener("click", open);
     const offs = [
+      () => root.removeEventListener("pointermove", over),
+      () => root.removeEventListener("focusin", pick),
+      () => root.removeEventListener("click", pick),
       () => root.removeEventListener("focusin", open),
       () => root.removeEventListener("click", open),
       on("input", (_, t, ref) => {
@@ -227,7 +329,30 @@ export function PageCanvas(props: {
     };
   }, []);
 
-  useEffect(() => mark(host.current?.shadowRoot, selected), [selected]);
+  useEffect(() => mark(host.current?.shadowRoot, "selected", selected), [selected]);
+  useEffect(() => mark(host.current?.shadowRoot, "hover", props.hover), [props.hover]);
+
+  useImperativeHandle(props.ref, () => ({
+    scrollTo: (section) => {
+      const el = host.current?.shadowRoot?.querySelector(`[data-s="${CSS.escape(section)}"]`);
+      const first = el && boxes(el)[0];
+      first?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    },
+  }));
+
+  const rectOf = (t: Target) => {
+    const root = host.current?.shadowRoot;
+    const frame = box.current;
+    if (!root || !frame) return;
+    let sel = `[data-s="${CSS.escape(t.section)}"]`;
+    if (t.item) sel += ` [data-item="${CSS.escape(t.item)}"]`;
+    if (t.field) sel += ` [data-f="${CSS.escape(t.field)}"]`;
+    const found = root.querySelector(sel);
+    const r = found && screenRect(found);
+    if (!r) return;
+    const o = frame.getBoundingClientRect();
+    return new DOMRect(r.left - o.left, r.top - o.top, r.width, r.height);
+  };
 
   const fit = width ? Math.min(1, width / PW) : 0.5;
   const scale = zoom ?? fit;
@@ -236,14 +361,24 @@ export function PageCanvas(props: {
   }, [fit, width, zoom, onFit]);
 
   return (
-    <Box ref={box} sx={{ width: "100%" }}>
+    <Box
+      ref={box}
+      sx={{ width: "100%", position: "relative" }}
+      onPointerLeave={(e) => {
+        // A finger has no hover, so leaving does not mean it is done with the section.
+        if (e.pointerType === "touch") return;
+        lastHover.current = undefined;
+        props.onHover?.(undefined);
+      }}
+    >
       <Box
+        ref={sized}
         sx={{
           width: PW * scale,
           height: height * scale,
           mx: "auto",
           bgcolor: "#fff",
-          overflow: "hidden",
+          overflow: "clip", // not "hidden": that would be a scroll container and swallow scrollIntoView
           borderRadius: "6px",
           boxShadow: "0 1px 2px rgba(20,40,90,.08), 0 20px 40px -20px rgba(20,40,90,.3)",
         }}
@@ -254,6 +389,9 @@ export function PageCanvas(props: {
           aria-label="CV"
           style={{ width: PW, transform: `scale(${scale})`, transformOrigin: "0 0" }}
         />
+      </Box>
+      <Box sx={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+        {props.overlay?.(rectOf)}
       </Box>
       {rich && (
         <InlineRich

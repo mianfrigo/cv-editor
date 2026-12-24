@@ -1,6 +1,6 @@
 import type { AiTask } from "@cv/schema";
 import { Alert, Box, Button, Chip, LinearProgress, Paper, Stack, Typography } from "@mui/material";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { suggest } from "../api.ts";
 import { diffWords, type Piece } from "./diff.ts";
 
@@ -51,6 +51,10 @@ export function AiAssist(props: {
   input: (task: AiTask) => { text: string; context?: string };
   onInsert: (task: AiTask, text: string) => void;
   language?: string;
+  /** Run this task once as soon as the box appears. */
+  autoRun?: AiTask;
+  /** The user pressed Dismiss. */
+  onDismiss?: () => void;
 }) {
   const [task, setTask] = useState<AiTask>();
   const [before, setBefore] = useState("");
@@ -77,6 +81,13 @@ export function AiAssist(props: {
       if (abort.current === ctl) setBusy(false);
     }
   }
+
+  // Start the task when the box appears, and stop the stream if the box goes away mid-way.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: meant to run only when the box first appears
+  useEffect(() => {
+    if (props.autoRun) void run(props.autoRun);
+    return () => abort.current?.abort();
+  }, []);
 
   function close() {
     abort.current?.abort();
@@ -143,7 +154,14 @@ export function AiAssist(props: {
             >
               Use this
             </Button>
-            <Button size="small" variant="outlined" onClick={close}>
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={() => {
+                close();
+                props.onDismiss?.();
+              }}
+            >
               Dismiss
             </Button>
           </Box>

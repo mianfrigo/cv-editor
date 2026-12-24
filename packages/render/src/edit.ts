@@ -33,7 +33,7 @@ export function renderSectionEdit(s: Section, t: Template): string {
         field("location", "Location", s.location),
         ...s.links.map((l, i) => field(`link:${i}`, "Website", l)),
       ];
-      return `<section class="profile">${photo}${field("fullName", "Name", s.fullName, "h1")}${field("headline", "Headline", s.headline, "div", "headline")}<ul class="contact">${contact.map((c) => `<li>${c}</li>`).join("")}</ul><button type="button" class="add-box" data-action="add-link">Add website</button></section>`;
+      return `<section class="profile">${photo}${field("fullName", "Name", s.fullName, "h1")}${field("headline", "Headline", s.headline, "div", "headline")}<ul class="contact">${contact.map((c) => `<li>${c}</li>`).join("")}<li><button type="button" class="add-box" data-action="add-link">Add website</button></li></ul></section>`;
     }
     case "text":
       return `<section>${title(s.label)}${rich(s.html)}</section>`;

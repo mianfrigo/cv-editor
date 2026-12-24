@@ -236,6 +236,10 @@ test("profile links are fields and there is an add box for another one", () => {
   expect(body).toContain('<span data-f="link:0" data-ph="Website">example.com/ada</span>');
   expect(body).toContain('<span data-f="link:1" data-ph="Website">javascript:alert(1)</span>');
   expect(body).toContain('data-action="add-link">Add website</button>');
+  // Inside the contact list, so templates that lay the profile out in a grid keep it with the contacts.
+  expect(body).toMatch(
+    /<li><button type="button" class="add-box" data-action="add-link">Add website<\/button><\/li><\/ul>/,
+  );
   expect(body).not.toContain("href=");
 });
 

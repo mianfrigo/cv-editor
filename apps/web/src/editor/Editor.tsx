@@ -1,8 +1,7 @@
 import { getTemplate, renderParts } from "@cv/render";
 import { type CvDoc, diffPatch, LANGUAGES, PAGE_SIZES, type Section } from "@cv/schema";
+import AddIcon from "@mui/icons-material/Add";
 import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
-import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
-import DeleteOutlined from "@mui/icons-material/DeleteOutlineOutlined";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
 import HistoryIcon from "@mui/icons-material/History";
@@ -31,11 +30,24 @@ import { useNavigate, useParams } from "react-router";
 import { api, type Cv } from "../api.ts";
 import { tokens } from "../theme.ts";
 import { dotted, Loading, pagePx, ToolButton, UserMenu, Window } from "../ui.tsx";
-import { pruneLinks, writeField } from "./fields.ts";
+import { AddSectionMenu, type Preset } from "./AddSectionMenu.tsx";
+import { AiPopover } from "./AiPopover.tsx";
+import { Controls, type Target } from "./Controls.tsx";
+import { type FieldRef, pruneLinks, readField, writeField } from "./fields.ts";
 import { Inspector } from "./Inspector.tsx";
-import { PageCanvas } from "./PageCanvas.tsx";
-import { type Preset, SectionRail } from "./SectionRail.tsx";
+import { type CanvasHandle, type PageAction, PageCanvas } from "./PageCanvas.tsx";
+import { LevelPopover, LinkPopover } from "./Popovers.tsx";
+import { photoFromFile } from "./photo.ts";
+import { SectionRail } from "./SectionRail.tsx";
 import { StylePanel } from "./StylePanel.tsx";
+import {
+  addEntry,
+  addLink,
+  moveEntry,
+  moveSection,
+  removeEntry,
+  setSkillLevel,
+} from "./structure.ts";
 import { cvToText } from "./text.ts";
 import type { EditSection, Of, State } from "./types.ts";
 import { VersionsPanel } from "./VersionsPanel.tsx";
@@ -94,6 +106,27 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   const saved = useRef(state);
   const [status, setStatus] = useState<"saved" | "saving" | "error">("saved");
   const [selected, setSelected] = useState<string>();
+  // What the pointer is over on the page, and the page's handle for scrolling to a section.
+  const [hover, setHover] = useState<Target>();
+  const canvas = useRef<CanvasHandle>(null);
+  const [addMenu, setAddMenu] = useState<HTMLElement | null>(null);
+  // The field to put the cursor in after the next redraw (a new entry, a new website).
+  const [focus, setFocus] = useState<FieldRef>();
+  // The small box open under an entry's link or level button.
+  const [pop, setPop] = useState<{
+    kind: "link" | "level";
+    section: string;
+    item: string;
+    anchor: HTMLElement;
+  }>();
+  const [ai, setAi] = useState<{
+    kind: "entry" | "text" | "skills";
+    section: string;
+    item?: string;
+    anchor: HTMLElement;
+  }>();
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [photoError, setPhotoError] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
@@ -196,29 +229,79 @@ function LoadedEditor({ cv }: { cv: Cv }) {
       d.sections[key] = type === "text" ? { type, label, html: "" } : { type, label, items: [] };
       place(d, key, undefined, side);
     });
-    setSelected(key);
+    pick(key);
   };
-  const duplicateSection = () => {
+  /** Selects a section and brings it into view once the page has drawn it. */
+  const pick = (key: string) => {
+    setSelected(key);
+    requestAnimationFrame(() => canvas.current?.scrollTo(key));
+  };
+  const moveSec = (key: string, dir: -1 | 1) =>
+    edit((d) => {
+      moveSection(d.layout, key, dir);
+    });
+  const duplicateSection = (from: string) => {
     const key = `copy-${newId()}`;
     edit((d) => {
-      const src = d.sections[selectedKey];
+      const src = d.sections[from];
       if (!src || src.type === "profile") return;
       const copy = structuredClone(src);
       copy.label = `${src.label} (copy)`;
       if (copy.type !== "text") for (const item of copy.items) item.id = newId();
       d.sections[key] = copy;
-      place(d, key, selectedKey);
+      place(d, key, from);
     });
-    setSelected(key);
+    pick(key);
   };
-  const deleteSection = () => {
-    const at = keys.indexOf(selectedKey);
+  const profileKey = () =>
+    Object.keys(current.current.doc.sections).find(
+      (k) => current.current.doc.sections[k]?.type === "profile",
+    );
+  const act = ({ type, section: key }: PageAction) => {
+    if (type === "photo") return photoInput.current?.click();
+    if (type === "add-link") {
+      let at = -1;
+      edit((d) => {
+        at = addLink(d, key);
+      });
+      if (at >= 0) setFocus({ section: key, field: `link:${at}` });
+      return;
+    }
+    const kind = current.current.doc.sections[key]?.type;
+    const item = newId();
+    let added = false;
     edit((d) => {
-      delete d.sections[selectedKey];
-      d.layout.main = d.layout.main.filter((k) => k !== selectedKey);
-      d.layout.side = d.layout.side.filter((k) => k !== selectedKey);
+      added = addEntry(d, key, item);
     });
-    setSelected(keys[at + 1] ?? keys[at - 1]);
+    if (added) setFocus({ section: key, item, field: kind === "skills" ? "name" : "title" });
+  };
+  const setPhoto = (photo: string | undefined) => {
+    const key = profileKey();
+    if (!key) return;
+    edit((d) => {
+      const prof = d.sections[key];
+      if (prof?.type !== "profile") return;
+      if (photo) prof.photo = photo;
+      else delete prof.photo;
+    });
+  };
+  const pickedPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      setPhoto(await photoFromFile(file));
+    } catch (e) {
+      setPhotoError((e as Error).message);
+    }
+  };
+  const deleteSection = (key: string) => {
+    const at = keys.indexOf(key);
+    edit((d) => {
+      delete d.sections[key];
+      d.layout.main = d.layout.main.filter((k) => k !== key);
+      d.layout.side = d.layout.side.filter((k) => k !== key);
+    });
+    setHover(undefined);
+    if (key === selectedKey) setSelected(keys[at + 1] ?? keys[at - 1]);
   };
 
   const keys = [...new Set([...state.doc.layout.side, ...state.doc.layout.main])].filter(
@@ -260,7 +343,6 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   const paper = PAGE_SIZES[state.doc.style.pageSize ?? "a4"];
   const profile = Object.values(state.doc.sections).find((x) => x.type === "profile");
   const fullName = profile?.type === "profile" ? profile.fullName : "";
-  const canEditSection = !!section && section.type !== "profile";
   const iconSx = (on: boolean) =>
     on
       ? {
@@ -504,7 +586,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           items={items}
           selected={selectedKey}
           onSelect={(k) => {
-            setSelected(k);
+            pick(k);
             setPanel("edit");
           }}
           onAdd={addSection}
@@ -545,39 +627,60 @@ function LoadedEditor({ cv }: { cv: Cv }) {
                     · {paper.label} · {+(paper.w / 10).toFixed(1)} × {+(paper.h / 10).toFixed(1)} cm
                   </Box>
                 </Typography>
-                <Tooltip title="Duplicate section">
-                  <span>
-                    <ToolButton
-                      aria-label="Duplicate section"
-                      size="small"
-                      disabled={!canEditSection}
-                      onClick={duplicateSection}
-                      sx={{ width: 34, height: 34, mr: 1 }}
-                    >
-                      <ContentCopyOutlined fontSize="small" />
-                    </ToolButton>
-                  </span>
-                </Tooltip>
-                <Tooltip title="Delete section">
-                  <span>
-                    <ToolButton
-                      aria-label="Delete section"
-                      size="small"
-                      disabled={!canEditSection}
-                      onClick={deleteSection}
-                      sx={{ width: 34, height: 34 }}
-                    >
-                      <DeleteOutlined fontSize="small" />
-                    </ToolButton>
-                  </span>
-                </Tooltip>
               </Box>
               <PageCanvas
                 parts={parts}
                 size={state.doc.style.pageSize}
                 zoom={zoom}
                 onFit={setFit}
+                ref={canvas}
                 selected={selectedKey}
+                hover={hover?.section}
+                onHover={(t) => {
+                  // The box under a button needs that button to stay on screen.
+                  if (!pop && !ai) setHover(t);
+                }}
+                onAction={act}
+                focusRequest={focus}
+                onSelect={setSelected}
+                overlay={(rectOf) => {
+                  const col = [state.doc.layout.main, state.doc.layout.side].find((c) =>
+                    c.includes(hover?.section ?? ""),
+                  );
+                  const at = col?.indexOf(hover?.section ?? "") ?? -1;
+                  return (
+                    <Controls
+                      target={hover}
+                      rectOf={rectOf}
+                      section={hover && state.doc.sections[hover.section]}
+                      isFirst={at <= 0}
+                      isLast={!col || at === col.length - 1}
+                      on={{
+                        moveSection: moveSec,
+                        duplicateSection,
+                        deleteSection,
+                        moveEntry: (k, item, dir) =>
+                          edit((d) => {
+                            moveEntry(d, k, item, dir);
+                          }),
+                        removeEntry: (k, item) => {
+                          setHover({ section: k });
+                          edit((d) => {
+                            removeEntry(d, k, item);
+                          });
+                        },
+                        openLink: (anchor, k, item) =>
+                          setPop({ kind: "link", section: k, item, anchor }),
+                        openLevel: (anchor, k, item) =>
+                          setPop({ kind: "level", section: k, item, anchor }),
+                        openAi: (anchor, kind, k, item) =>
+                          setAi({ kind, section: k, item, anchor }),
+                        pickPhoto: () => photoInput.current?.click(),
+                        removePhoto: () => setPhoto(undefined),
+                      }}
+                    />
+                  );
+                }}
                 onField={(ref, value) =>
                   edit((d) => {
                     writeField(d, ref, value);
@@ -600,6 +703,103 @@ function LoadedEditor({ cv }: { cv: Cv }) {
                 }}
                 onUndo={undo}
                 onRedo={redo}
+              />
+              <Button
+                variant="outlined"
+                startIcon={<AddIcon />}
+                onClick={(e) => setAddMenu(e.currentTarget)}
+                sx={{
+                  mt: 2,
+                  width: "100%",
+                  height: 44,
+                  borderStyle: "dashed",
+                  borderWidth: 1.5,
+                  color: "text.secondary",
+                  bgcolor: "transparent",
+                  "&:hover": { borderWidth: 1.5, borderStyle: "dashed", bgcolor: tokens.soft },
+                }}
+              >
+                Add section
+              </Button>
+              <input
+                ref={photoInput}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                hidden
+                onChange={(e) => {
+                  void pickedPhoto(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+              <LinkPopover
+                anchor={pop?.kind === "link" ? pop.anchor : null}
+                value={
+                  pop
+                    ? (readField(state.doc, {
+                        section: pop.section,
+                        item: pop.item,
+                        field: "orgUrl",
+                      }) ?? "")
+                    : ""
+                }
+                onChange={(v) =>
+                  pop &&
+                  edit((d) => {
+                    writeField(d, { section: pop.section, item: pop.item, field: "orgUrl" }, v);
+                  })
+                }
+                onClose={() => {
+                  setPop(undefined);
+                  setHover(undefined);
+                }}
+              />
+              <LevelPopover
+                anchor={pop?.kind === "level" ? pop.anchor : null}
+                value={(() => {
+                  const sec = pop && state.doc.sections[pop.section];
+                  const it =
+                    sec?.type === "skills" ? sec.items.find((i) => i.id === pop?.item) : undefined;
+                  return it?.level ?? 0;
+                })()}
+                onChange={(v) =>
+                  pop &&
+                  edit((d) => {
+                    setSkillLevel(d, pop.section, pop.item, v);
+                  })
+                }
+                onClose={() => {
+                  setPop(undefined);
+                  setHover(undefined);
+                }}
+              />
+              {ai && (
+                <AiPopover
+                  anchor={ai.anchor}
+                  kind={ai.kind}
+                  section={ai.section}
+                  item={ai.item}
+                  doc={state.doc}
+                  language={state.doc.language ?? "en"}
+                  edit={edit}
+                  onClose={() => {
+                    setAi(undefined);
+                    setHover(undefined);
+                  }}
+                />
+              )}
+              <Snackbar
+                open={!!photoError}
+                autoHideDuration={6000}
+                onClose={() => setPhotoError("")}
+              >
+                <Alert severity="error" onClose={() => setPhotoError("")}>
+                  {photoError}
+                </Alert>
+              </Snackbar>
+              <AddSectionMenu
+                anchor={addMenu}
+                onClose={() => setAddMenu(null)}
+                onAdd={addSection}
               />
             </Box>
           </Box>
