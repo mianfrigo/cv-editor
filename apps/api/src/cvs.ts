@@ -36,6 +36,18 @@ async function sendPdf(c: Context, html: string, disposition: string) {
 export const isUuid = (s: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
+/** The account details a new CV starts with. */
+function ownerOf({ email, profile: p }: AuthEnv["Variables"]) {
+  return {
+    fullName: `${p.firstName} ${p.lastName}`.trim(),
+    headline: p.headline,
+    email,
+    phone: p.phone,
+    location: [p.city || p.state, p.country].filter(Boolean).join(", "),
+    photo: p.photo ?? undefined,
+  };
+}
+
 export const cvRoutes = new Hono<AuthEnv>()
   .use(requireUser)
   .use("/:id/*", async (c, next) => {
@@ -58,7 +70,11 @@ export const cvRoutes = new Hono<AuthEnv>()
       typeof body.title === "string" && body.title.trim() ? body.title.trim() : "Untitled CV";
     const [row] = await db
       .insert(cvs)
-      .values({ userId: c.var.userId, title: title.slice(0, 200), doc: starterDoc() })
+      .values({
+        userId: c.var.userId,
+        title: title.slice(0, 200),
+        doc: starterDoc(ownerOf(c.var)),
+      })
       .returning();
     return c.json(dto(row as Row), 201);
   })

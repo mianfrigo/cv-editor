@@ -9,6 +9,8 @@ const html = z.string().max(20_000);
 /** A small photo stored inside the CV as a data URL (the editor resizes it to about 400 px). */
 export const PHOTO_PATTERN = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
+const photo = z.string().max(200_000).regex(PHOTO_PATTERN);
+
 export const ProfileSection = z.object({
   type: z.literal("profile"),
   fullName: short,
@@ -17,7 +19,7 @@ export const ProfileSection = z.object({
   phone: short,
   location: short,
   links: z.array(short).max(10),
-  photo: z.string().max(200_000).regex(PHOTO_PATTERN).optional(),
+  photo: photo.optional(),
 });
 
 export const TextSection = z.object({
@@ -138,10 +140,43 @@ export type Section = z.infer<typeof Section>;
 export type StyleTokens = z.infer<typeof StyleTokens>;
 export type CvDoc = z.infer<typeof CvDoc>;
 
+// Postgres text cannot hold a NUL.
+const detail = z
+  .string()
+  .transform((s) => s.replaceAll("\u0000", "").trim())
+  .pipe(short);
+
+/** What a user may change about their own account. Role and suspension are deliberately absent. */
+export const ProfilePatch = z
+  .strictObject({
+    firstName: detail,
+    lastName: detail,
+    headline: detail,
+    phone: detail,
+    country: detail,
+    state: detail,
+    city: detail,
+    /** null removes it. */
+    photo: photo.nullable(),
+  })
+  .partial();
+export type ProfilePatch = z.infer<typeof ProfilePatch>;
+
 export const AI_TASKS = ["summary", "improve", "proofread", "skills"] as const;
 export type AiTask = (typeof AI_TASKS)[number];
 
-export function starterDoc(): CvDoc {
+/** What a new CV takes from the account. Empty values keep the placeholders. */
+export type CvOwner = {
+  fullName: string;
+  headline: string;
+  email: string;
+  phone: string;
+  location: string;
+  photo?: string;
+};
+
+export function starterDoc(owner?: CvOwner): CvDoc {
+  const fit = (value = "") => value.slice(0, 200);
   return {
     template: "classic",
     style: {},
@@ -149,12 +184,13 @@ export function starterDoc(): CvDoc {
     sections: {
       profile: {
         type: "profile",
-        fullName: "Your Name",
-        headline: "Your headline",
-        email: "",
-        phone: "",
-        location: "",
+        fullName: fit(owner?.fullName) || "Your Name",
+        headline: fit(owner?.headline) || "Your headline",
+        email: fit(owner?.email),
+        phone: fit(owner?.phone),
+        location: fit(owner?.location),
         links: [],
+        ...(owner?.photo && { photo: owner.photo }),
       },
       summary: { type: "text", label: "Summary", html: "<p>A short summary about you.</p>" },
       experience: { type: "dated", label: "Experience", items: [] },

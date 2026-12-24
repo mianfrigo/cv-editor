@@ -1,7 +1,6 @@
 import SearchIcon from "@mui/icons-material/Search";
 import {
   Alert,
-  AppBar,
   Avatar,
   Box,
   Button,
@@ -22,15 +21,14 @@ import {
   TextField,
   ToggleButton,
   ToggleButtonGroup,
-  Toolbar,
   Typography,
 } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, Navigate } from "react-router";
+import { Navigate } from "react-router";
 import { type Account, ApiError, api, useMe } from "./api.ts";
 import { tokens } from "./theme.ts";
-import { dotted, Loading, UserMenu, Window } from "./ui.tsx";
+import { dotted, Loading, TopBar, Window } from "./ui.tsx";
 
 type Action = "suspend" | "restore" | "reset-password" | "delete";
 
@@ -89,26 +87,7 @@ function Users() {
 
   return (
     <Window sx={{ display: "grid", gridTemplateRows: "68px 1fr" }}>
-      <AppBar
-        position="static"
-        color="inherit"
-        elevation={0}
-        sx={{ borderBottom: 1, borderColor: "divider" }}
-      >
-        <Toolbar sx={{ minHeight: 68, gap: 1.5 }}>
-          <Box sx={{ flex: 1 }}>
-            <Typography
-              component={Link}
-              to="/"
-              variant="subtitle1"
-              sx={{ fontSize: 17, color: "inherit", textDecoration: "none" }}
-            >
-              CV Editor
-            </Typography>
-          </Box>
-          <UserMenu />
-        </Toolbar>
-      </AppBar>
+      <TopBar />
 
       <Box component="main" sx={[{ overflow: "auto" }, dotted]}>
         <Box sx={{ maxWidth: 1040, mx: "auto", px: { xs: 1.5, md: 3 }, py: { xs: 2.5, md: 4 } }}>

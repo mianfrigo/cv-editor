@@ -1,5 +1,6 @@
 import { PAGE_SIZES, type PageSize } from "@cv/schema";
 import {
+  AppBar,
   Avatar,
   Box,
   CircularProgress,
@@ -7,11 +8,12 @@ import {
   Menu,
   MenuItem,
   Paper,
+  Toolbar,
   Typography,
 } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useMe } from "./api.ts";
 import { supabase, useSession } from "./supabase.ts";
 import { tokens } from "./theme.ts";
@@ -77,13 +79,39 @@ export function ToolButton(props: React.ComponentProps<typeof IconButton>) {
   );
 }
 
+/** The bar across the top of the screens outside the editor. */
+export function TopBar() {
+  return (
+    <AppBar
+      position="static"
+      color="inherit"
+      elevation={0}
+      sx={{ borderBottom: 1, borderColor: "divider" }}
+    >
+      <Toolbar sx={{ minHeight: 68, gap: 1.5 }}>
+        <Box sx={{ flex: 1 }}>
+          <Typography
+            component={Link}
+            to="/"
+            variant="subtitle1"
+            sx={{ fontSize: 17, color: "inherit", textDecoration: "none" }}
+          >
+            CV Editor
+          </Typography>
+        </Box>
+        <UserMenu />
+      </Toolbar>
+    </AppBar>
+  );
+}
+
 /** Account avatar with its menu. */
 export function UserMenu() {
   const navigate = useNavigate();
   const user = useSession()?.user;
   const me = useMe();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const name = user?.user_metadata?.name || user?.email || "?";
+  const name = me.data?.firstName || user?.user_metadata?.name || user?.email || "?";
   return (
     <>
       <IconButton aria-label="Account" onClick={(e) => setAnchor(e.currentTarget)} sx={{ p: 0.5 }}>
@@ -104,6 +132,14 @@ export function UserMenu() {
           <Typography variant="body2" color="text.secondary">
             {user?.email}
           </Typography>
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
+            navigate("/settings");
+          }}
+        >
+          Account settings
         </MenuItem>
         {me.data?.role === "admin" && (
           <MenuItem

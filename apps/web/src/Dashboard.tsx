@@ -5,7 +5,6 @@ import GridViewOutlined from "@mui/icons-material/GridViewOutlined";
 import SearchIcon from "@mui/icons-material/Search";
 import {
   Alert,
-  AppBar,
   Box,
   Button,
   Card,
@@ -25,7 +24,6 @@ import {
   ListItemText,
   Skeleton,
   TextField,
-  Toolbar,
   Tooltip,
   Typography,
 } from "@mui/material";
@@ -34,7 +32,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api, type Cv } from "./api.ts";
 import { tokens } from "./theme.ts";
-import { dotted, PageFrame, UserMenu, Window } from "./ui.tsx";
+import { dotted, PageFrame, TopBar, Window } from "./ui.tsx";
 
 export function Dashboard() {
   // Fetch the editor in the background so opening a CV does not wait for it.
@@ -63,19 +61,7 @@ export function Dashboard() {
 
   return (
     <Window sx={{ display: "grid", gridTemplateRows: "68px 1fr" }}>
-      <AppBar
-        position="static"
-        color="inherit"
-        elevation={0}
-        sx={{ borderBottom: 1, borderColor: "divider" }}
-      >
-        <Toolbar sx={{ minHeight: 68, gap: 1.5 }}>
-          <Typography variant="subtitle1" sx={{ flex: 1, fontSize: 17 }}>
-            CV Editor
-          </Typography>
-          <UserMenu />
-        </Toolbar>
-      </AppBar>
+      <TopBar />
 
       <Box
         sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "230px 1fr" }, minHeight: 0 }}

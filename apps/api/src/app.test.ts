@@ -44,10 +44,10 @@ function token(
 }
 
 /** A user row (as Supabase Auth would have made) and a fetch that signs in as them. */
-async function signUp(email: string) {
+async function signUp(email: string, claims: Record<string, unknown> = {}) {
   const id = randomUUID();
   await db.execute(sql`insert into auth.users (id, email) values (${id}, ${email})`);
-  const jwt = await token(id);
+  const jwt = await token(id, claims);
   return (path: string, init: RequestInit = {}) =>
     app.request(path, { ...init, headers: { ...init.headers, authorization: `Bearer ${jwt}` } });
 }
@@ -199,6 +199,22 @@ describe.skipIf(!hasDb)("profile loading", () => {
     expect(await names("A\u0000da")).toMatchObject({ firstName: "Ada" });
   });
 
+  test("first and last name from sign-up win over the single name", async () => {
+    const meta = async (user_metadata: unknown) =>
+      json(await get(await newUser(), "/api/me", { user_metadata }));
+    expect(
+      await meta({ name: "Mary Ann van Dyke", first_name: "Mary Ann", last_name: "van Dyke" }),
+    ).toMatchObject({ firstName: "Mary Ann", lastName: "van Dyke" });
+    expect(await meta({ name: "Ada King", first_name: 5 })).toMatchObject({
+      firstName: "Ada",
+      lastName: "King",
+    });
+    expect(await meta({ first_name: "a".repeat(300), last_name: "B\u0000o" })).toMatchObject({
+      firstName: "a".repeat(200),
+      lastName: "Bo",
+    });
+  });
+
   test("a suspended user is refused everywhere", async () => {
     const id = await newUser();
     await get(id);
@@ -217,5 +233,105 @@ describe.skipIf(!hasDb)("profile loading", () => {
 
   test("a token for a deleted account is 401", async () => {
     expect((await get(randomUUID())).status).toBe(401);
+  });
+});
+
+describe.skipIf(!hasDb)("own details", () => {
+  const signIn = async () => {
+    const as = await signUp(`${randomUUID()}@example.com`);
+    const patch = (body: unknown) =>
+      as("/api/me", {
+        method: "PATCH",
+        body: typeof body === "string" ? body : JSON.stringify(body),
+      });
+    const me = async () => json<Record<string, unknown>>(await as("/api/me"));
+    return { as, patch, me };
+  };
+  const photo = "data:image/jpeg;base64,AAAA";
+
+  test("saved details come back, and the photo can be removed", async () => {
+    const { patch, me } = await signIn();
+    const details = {
+      firstName: "Ada",
+      lastName: "King",
+      headline: "Engineer",
+      phone: "+44 1",
+      country: "Germany",
+      state: "Bavaria",
+      city: "Munich",
+      photo,
+    };
+    const res = await patch(details);
+    expect(res.status).toBe(200);
+    expect(await json(res)).toMatchObject({ ...details, role: "user" });
+    expect(await me()).toMatchObject(details);
+    await patch({ photo: null, city: "" });
+    expect(await me()).toMatchObject({ photo: null, city: "", firstName: "Ada" });
+  });
+
+  test("role, suspension and bad values are refused and change nothing", async () => {
+    const { patch, me } = await signIn();
+    const before = await me();
+    for (const body of [
+      { role: "admin" },
+      { suspendedAt: null },
+      { firstName: "x", userId: randomUUID() },
+      { photo: "javascript:x" },
+      { city: "a".repeat(201) },
+      { city: 5 },
+      "not json",
+      "[]",
+    ]) {
+      expect((await patch(body)).status).toBe(400);
+    }
+    expect(await me()).toEqual(before);
+  });
+
+  test("stray spaces are not kept, so they cannot print on a CV", async () => {
+    const { patch } = await signIn();
+    const res = await patch({ city: "  Munich ", headline: "   " });
+    expect(await json(res)).toMatchObject({ city: "Munich", headline: "" });
+  });
+
+  test("an empty change is fine, and a NUL is dropped", async () => {
+    const { patch } = await signIn();
+    expect((await patch({})).status).toBe(200);
+    const res = await patch({ city: "Mu\u0000nich" });
+    expect(res.status).toBe(200);
+    expect(await json(res)).toMatchObject({ city: "Munich" });
+  });
+});
+
+describe.skipIf(!hasDb)("a new CV", () => {
+  test("starts with the account's details", async () => {
+    const email = `${randomUUID()}@example.com`;
+    const as = await signUp(email, { email });
+    const create = async (details: unknown) => {
+      await as("/api/me", { method: "PATCH", body: JSON.stringify(details) });
+      const cv = await json<CvJson>(await as("/api/cvs", { method: "POST", body: "{}" }));
+      return cv.doc.sections.profile;
+    };
+    const photo = "data:image/png;base64,AAAA";
+    expect(
+      await create({
+        firstName: "Ada",
+        lastName: "King",
+        headline: "Engineer",
+        phone: "+44 1",
+        country: "Germany",
+        state: "Bavaria",
+        city: "Munich",
+        photo,
+      }),
+    ).toMatchObject({
+      fullName: "Ada King",
+      headline: "Engineer",
+      email,
+      phone: "+44 1",
+      location: "Munich, Germany",
+      photo,
+    });
+    expect(await create({ city: "", photo: null })).toMatchObject({ location: "Bavaria, Germany" });
+    expect(await create({ state: "" })).toMatchObject({ location: "Germany" });
   });
 });

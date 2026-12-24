@@ -379,6 +379,21 @@ upstream.
 
 ## Part D — Project state and how to continue
 
+### D.0 Accounts (added 2026-12-24)
+
+This subsection is newer than the rest of Part D; see `docs/ARCHITECTURE.md` for the design.
+
+- Roles `user` and `admin`, a Users page at `/admin`, suspension, delete and password reset; account
+  settings at `/settings`; new CVs start with the account's details.
+- Setup is in the README ("Accounts and the admin"): `SUPABASE_SERVICE_ROLE_KEY`, `APP_URL`, redirect
+  URL, custom SMTP, migration, `pnpm admin:set`.
+- Never tried against real Supabase: suspend, delete, reset and change-of-email emails.
+- With a local database the Users page lists only accounts copied into it, while suspend and delete
+  still act on the real Supabase account.
+- Run API tests on a throwaway database (`cv_test`): they add accounts and demote the admin.
+- Known gaps: a failed suspend does not say the account is already blocked in the app; a deleted
+  user still signed in sees a raw 401; `pnpm admin:set` accepts a suspended account.
+
 ### D.1 Repository
 
 - Location: `Desktop\cv-editor` (git repo, not yet pushed to GitHub).
