@@ -129,7 +129,10 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   const [exportError, setExportError] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   // undefined = fit the width; `fit` is that scale, as last measured.
-  const [zoom, setZoom] = useState<number>();
+  // Starts at 110%, except on narrower windows where that page would not fit.
+  const [zoom, setZoom] = useState<number | undefined>(() =>
+    window.innerWidth >= 1200 ? 1.1 : undefined,
+  );
   const [fit, setFit] = useState(0.78);
   const [navMenu, setNavMenu] = useState<HTMLElement | null>(null);
   // The one side panel that is open: the page style or the version history.
