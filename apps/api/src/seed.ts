@@ -1,4 +1,5 @@
-// Local development only: adds a sample CV to an existing account.
+// Local development only: adds a sample CV to an existing account, and on a local database makes
+// that account the admin.
 // Sign up in the app (or in the Supabase dashboard) first, then run `pnpm db:seed` with SEED_EMAIL set.
 // On a local Postgres (Supabase Auth stays hosted) also set SEED_USER_ID, the account's UID from
 // Supabase > Authentication > Users: it is copied into the local auth.users stand-in, because cvs.user_id
@@ -6,6 +7,7 @@
 import { cvs, db } from "@cv/db";
 import { sampleDoc } from "@cv/schema";
 import { eq, sql } from "drizzle-orm";
+import { setAdmin } from "./set-admin.ts";
 
 if (process.env.NODE_ENV === "production") throw new Error("seed is for local development only");
 
@@ -21,7 +23,9 @@ if (userId) {
     );
   }
   await db.execute(
-    sql`insert into auth.users (id, email) values (${userId}, ${email}) on conflict (id) do nothing`,
+    // A corrected SEED_EMAIL replaces the one copied before.
+    sql`insert into auth.users (id, email) values (${userId}, ${email})
+        on conflict (id) do update set email = excluded.email`,
   );
 }
 
@@ -37,6 +41,12 @@ if (hasCv) {
 } else {
   await db.insert(cvs).values({ userId: owner.id, title: "Sample CV", doc: sampleDoc() });
   console.log("created sample CV");
+}
+
+// SEED_USER_ID means a local database: give it an admin to try the Users page with.
+if (userId) {
+  const result = await setAdmin(email);
+  console.log(result === "ok" ? `${email} is the admin` : `not made admin: ${result}`);
 }
 
 await db.$client.end();

@@ -50,8 +50,10 @@ pnpm db:local-shim && pnpm db:migrate
 
 `cvs.user_id` references `auth.users`, which a plain Postgres only has as an empty stand-in, so your
 Supabase account must be copied into it once. Put its email in `SEED_EMAIL` and its UID (Supabase >
-Authentication > Users) in `SEED_USER_ID`, then run `pnpm db:seed`. That also adds a sample CV.
-Anyone else who signs in needs the same one-off copy, or their first request fails on the foreign key.
+Authentication > Users) in `SEED_USER_ID`, then run `pnpm db:seed`. That also adds a sample CV and makes
+that account the admin. To fix a mistyped `SEED_EMAIL`, correct it and seed again.
+Anyone else who signs in needs the same one-off copy, or the API answers them 401. Run `pnpm db:local-shim`
+again after pulling changes to it.
 
 ## Common tasks
 
@@ -66,14 +68,30 @@ Anyone else who signs in needs the same one-off copy, or their first request fai
 | `pnpm db:migrate`           | Apply migrations                                                 |
 | `pnpm db:seed`              | Sample CV for the account in `SEED_EMAIL`                        |
 | `pnpm db:local-shim`        | Supabase stand-ins (`auth.users`, roles) on a **local** Postgres |
+| `pnpm admin:set <email>`    | Makes that account the admin (only one)                          |
 
 API database tests run against a throwaway local Postgres, never Supabase:
 
 ```sh
 docker compose up -d
-DATABASE_URL=postgres://cv:cv@localhost:5432/cv_test pnpm db:local-shim && pnpm db:migrate   # create the cv_test database first
-DATABASE_URL=postgres://cv:cv@localhost:5432/cv_test pnpm test
+export DATABASE_URL=postgres://cv:cv@localhost:5432/cv_test   # create the cv_test database first
+pnpm db:local-shim && pnpm db:migrate && pnpm test
 ```
+
+## Accounts and the admin
+
+There are two roles, `user` and `admin`, with one admin at most. The admin gets a **Users** page
+(account menu) to suspend, restore and delete accounts and to send password reset emails. Once:
+
+1. Set `SUPABASE_SERVICE_ROLE_KEY` (Project settings > API keys; **secret**, server only) and
+   `APP_URL` (where the app is served, e.g. `http://localhost:5173`) in the API's environment.
+2. In Supabase, add `<APP_URL>/reset-password` under Authentication > URL Configuration > Redirect
+   URLs, and configure **custom SMTP**: the built-in email service only delivers to members of your
+   project's team, 2 messages an hour.
+3. `pnpm db:migrate`, then sign up in the app and run `pnpm admin:set <your email>`.
+
+Suspending bans the account in Supabase and marks it in the database, which the API checks on every
+request, so a token already issued stops working at once.
 
 ## Production
 
@@ -84,6 +102,6 @@ pnpm build
 WEB_DIST=../web/dist NODE_ENV=production pnpm --filter @cv/api start
 ```
 
-Set `SUPABASE_URL`, `DATABASE_URL` and `ANTHROPIC_API_KEY` in the host's secret store, and
+Set `SUPABASE_URL`, `DATABASE_URL`, `ANTHROPIC_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and `APP_URL` in the host's secret store, and
 `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` in the build environment (they are compiled
 into the web app). Add the production URL to Authentication > URL Configuration. PDF export needs Chromium on the host.

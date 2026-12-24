@@ -2,10 +2,12 @@ import { renderCv } from "@cv/render";
 import { starterDoc } from "@cv/schema";
 import { Alert, Box, Button, Paper, Stack, TextField, Typography } from "@mui/material";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { supabase } from "./supabase.ts";
 import { tokens } from "./theme.ts";
 import { PageFrame, Window } from "./ui.tsx";
+
+const SUSPENDED = "This account is suspended.";
 
 export function Login() {
   // Signing in lands on the dashboard: fetch it while the form is being filled in.
@@ -14,7 +16,8 @@ export function Login() {
   }, []);
   const navigate = useNavigate();
   const [mode, setMode] = useState<"in" | "up">("in");
-  const [error, setError] = useState("");
+  const [params] = useSearchParams();
+  const [error, setError] = useState(params.has("suspended") ? SUSPENDED : "");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const hero = useMemo(() => renderCv(starterDoc(), "Your CV"), []);
@@ -29,7 +32,7 @@ export function Login() {
     setNotice("");
     if (mode === "in") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) setError(error.message);
+      if (error) setError(error.code === "user_banned" ? SUSPENDED : error.message);
       else navigate("/");
     } else {
       const { data, error } = await supabase.auth.signUp({
@@ -42,6 +45,23 @@ export function Login() {
       else if (!data.session) setNotice("Check your email to confirm your account, then sign in.");
       else navigate("/");
     }
+    setBusy(false);
+  }
+
+  async function forgot(form: HTMLFormElement | null) {
+    const input = form?.elements.namedItem("email") as HTMLInputElement | null | undefined;
+    if (!input) return;
+    setError("");
+    setNotice("");
+    if (!input.value) input.required = true;
+    if (!input.reportValidity()) return;
+    setBusy(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(input.value, {
+      redirectTo: `${location.origin}/reset-password`,
+    });
+    // Say the same for every address. Only "too many" and "could not reach" are worth telling apart.
+    if (error && (error.status === 429 || !error.status)) setError(error.message);
+    else setNotice("If that address has an account, a reset email is on its way.");
     setBusy(false);
   }
 
@@ -103,6 +123,16 @@ export function Login() {
             slotProps={{ htmlInput: { minLength: 8 } }}
             helperText={mode === "up" ? "At least 8 characters" : undefined}
           />
+          {mode === "in" && (
+            <Button
+              size="small"
+              sx={{ alignSelf: "flex-end", mt: "4px !important" }}
+              disabled={busy}
+              onClick={(e) => forgot(e.currentTarget.form)}
+            >
+              Forgot password?
+            </Button>
+          )}
           {error && <Alert severity="error">{error}</Alert>}
           {notice && <Alert severity="success">{notice}</Alert>}
           <Button type="submit" variant="contained" size="large" disabled={busy}>
