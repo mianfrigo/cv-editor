@@ -59,7 +59,9 @@ and Node 24 all read it as is. Only `apps/web` has a build step.
         │ fetch stream │ fetch (Bearer JWT)  │ HTTPS
  ┌──────▼──────────────▼────────────────────────────────────────┐
  │ apps/api (Hono)                                              │
- │  every route  verify the Supabase JWT (JWKS) ──► user id     │
+ │  every route  verify the JWT (JWKS), load the profile        │
+ │  /api/me      own account details                            │
+ │  /api/admin/* accounts; Supabase admin API (admin only)      │
  │  /api/cvs/*   CRUD, merge-patch save, versions, restore      │
  │  /api/cvs/:id/pdf   renderCv() ──► Chromium ──► PDF          │
  │  /api/ai/suggest    Anthropic stream ──► text stream         │
@@ -71,6 +73,7 @@ and Node 24 all read it as is. Only `apps/web` has a build step.
  │ auth.users      │
  │ cvs (jsonb)     │
  │ cv_versions     │
+ │ profiles        │
  └─────────────────┘
 ```
 
@@ -107,15 +110,27 @@ type Section =
 
 ### Tables (`@cv/db`)
 
-| Table         | Columns                                                                                    | Notes                     |
-| ------------- | ------------------------------------------------------------------------------------------ | ------------------------- |
-| `auth.users`  | owned by Supabase Auth                                                                     | Never written by the app. |
-| `cvs`         | `id uuid`, `user_id uuid` → `auth.users`, `title`, `doc jsonb`, `created_at`, `updated_at` | One row per CV.           |
-| `cv_versions` | `id uuid`, `cv_id`, `doc jsonb`, `reason`, `created_at`                                    | Snapshots.                |
+| Table         | Columns                                                                                                | Notes                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
+| `profiles`    | `user_id` → `auth.users`, `role`, `suspended_at`, name, headline, phone, country, state, city, `photo` | One per account, made on its first request. |
+| `auth.users`  | owned by Supabase Auth                                                                                 | Never written by the app.                   |
+| `cvs`         | `id uuid`, `user_id uuid` → `auth.users`, `title`, `doc jsonb`, `created_at`, `updated_at`             | One row per CV.                             |
+| `cv_versions` | `id uuid`, `cv_id`, `doc jsonb`, `reason`, `created_at`                                                | Snapshots.                                  |
 
-Both tables have row level security on, no policies and no privileges for the `anon` and
+All three tables have row level security on, no policies and no privileges for the `anon` and
 `authenticated` roles, so Supabase's data API cannot read them. The API connects as the database
 owner (which bypasses RLS) and scopes every query to the verified user id itself.
+
+### Accounts, roles and suspension
+
+- Two roles, `user` and `admin`. A unique index allows one admin, made with `pnpm admin:set <email>`
+  (or `pnpm db:seed` on a local database). No HTTP route can change a role.
+- `requireUser` loads the profile on every request, so a suspended account gets `403 {"error":"suspended"}`
+  even with a token it already holds. Role and suspension come from the database, never the token.
+- Suspend writes the database before banning in Supabase, restore lifts the ban before clearing the
+  database: a failure leaves the account blocked.
+- `SUPABASE_SERVICE_ROLE_KEY` is read only in `apps/api/src/accounts.ts`.
+- A new CV's profile section is copied once from the account; later changes do not touch existing CVs.
 
 Snapshot policy: before a save, if the newest snapshot is older than 10 minutes, the
 current document is copied to `cv_versions`. A restore also snapshots first, so it can
@@ -124,13 +139,13 @@ be undone.
 ## 5. API
 
 All routes except `/health` need a Supabase access token (`Authorization: Bearer`). Every CV query is scoped
-to the signed-in user.
+to the signed-in user. A suspended user gets 403 on every route; `/api/admin/*` needs the admin role.
 
 | Method | Path                                       | Body / result                                                              |
 | ------ | ------------------------------------------ | -------------------------------------------------------------------------- |
 | GET    | `/health`                                  | `{ ok: true }`                                                             |
 | GET    | `/api/cvs`                                 | `[{ id, title, updatedAt }]`                                               |
-| POST   | `/api/cvs`                                 | `{ title }` → new CV with a starter document                               |
+| POST   | `/api/cvs`                                 | `{ title }` → new CV, its profile section filled from the account          |
 | GET    | `/api/cvs/:id`                             | `{ id, title, doc, updatedAt }`                                            |
 | PATCH  | `/api/cvs/:id`                             | JSON merge patch (RFC 7386) on `{ title, doc }`; result validated with zod |
 | DELETE | `/api/cvs/:id`                             | 204                                                                        |
@@ -138,6 +153,13 @@ to the signed-in user.
 | POST   | `/api/cvs/:id/versions/:versionId/restore` | restored CV                                                                |
 | GET    | `/api/cvs/:id/pdf`                         | `application/pdf`                                                          |
 | POST   | `/api/ai/suggest`                          | `{ task, text, context? }` → streamed `text/plain`                         |
+| GET    | `/api/me`                                  | own details, email and role                                                |
+| PATCH  | `/api/me`                                  | name, headline, phone, country, state, city, photo (`null` removes it)     |
+| GET    | `/api/admin/users`                         | every account with role, suspended, join date and number of CVs            |
+| POST   | `/api/admin/users/:id/suspend`             | 204                                                                        |
+| POST   | `/api/admin/users/:id/restore`             | 204                                                                        |
+| POST   | `/api/admin/users/:id/reset-password`      | 204; Supabase emails the link                                              |
+| DELETE | `/api/admin/users/:id`                     | 204                                                                        |
 
 **Saving.** The editor sends only what changed, as a merge patch, one second after the
 user stops typing. Arrays are replaced whole (that is how merge patch works), which is

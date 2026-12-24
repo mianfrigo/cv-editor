@@ -21,7 +21,8 @@ function RequireSession() {
       {navigating && (
         <LinearProgress sx={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 2000 }} />
       )}
-      <Outlet />
+      {/* Another account signing in on this browser gets fresh screens, not the last one's forms. */}
+      <Outlet key={session.user.id} />
     </>
   );
 }
@@ -37,6 +38,10 @@ const router = createBrowserRouter([
     element: <RequireSession />,
     children: [
       { path: "/", lazy: async () => ({ Component: (await import("./Dashboard.tsx")).Dashboard }) },
+      {
+        path: "/settings",
+        lazy: async () => ({ Component: (await import("./Settings.tsx")).Settings }),
+      },
       { path: "/admin", lazy: async () => ({ Component: (await import("./Admin.tsx")).Admin }) },
       {
         path: "/cv/:id",

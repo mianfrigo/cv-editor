@@ -1,10 +1,10 @@
-import type { AiTask, CvDoc } from "@cv/schema";
+import type { AiTask, CvDoc, ProfilePatch } from "@cv/schema";
 import { useQuery } from "@tanstack/react-query";
 import { authHeader, supabase } from "./supabase.ts";
 
 export type Cv = { id: string; title: string; updatedAt: string; doc: CvDoc };
 export type Version = { id: string; reason: string; createdAt: string };
-export type Me = { email: string; role: "user" | "admin"; firstName: string; lastName: string };
+export type Me = Required<ProfilePatch> & { email: string; role: "user" | "admin" };
 /** An account as the admin sees it. */
 export type Account = {
   id: string;
@@ -64,6 +64,8 @@ async function fetchPdf(path: string, init: RequestInit): Promise<Response> {
 
 export const api = {
   me: () => call<Me>("/api/me"),
+  updateMe: (patch: ProfilePatch) =>
+    call<Me>("/api/me", { method: "PATCH", body: JSON.stringify(patch) }),
   users: () => call<Account[]>("/api/admin/users"),
   userAction: (id: string, action: "suspend" | "restore" | "reset-password") =>
     call<void>(`/api/admin/users/${id}/${action}`, { method: "POST" }),

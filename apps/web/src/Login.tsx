@@ -35,10 +35,15 @@ export function Login() {
       if (error) setError(error.code === "user_banned" ? SUSPENDED : error.message);
       else navigate("/");
     } else {
+      const first = String(f.get("firstName")).trim();
+      const last = String(f.get("lastName")).trim();
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { name: String(f.get("name")) } },
+        // The API reads the two names; the account menu falls back to `name`.
+        options: {
+          data: { name: `${first} ${last}`.trim(), first_name: first, last_name: last },
+        },
       });
       if (error) setError(error.message);
       // No session yet means the project wants the email confirmed first.
@@ -112,7 +117,12 @@ export function Login() {
           <Typography variant="h1" component="h1">
             {mode === "in" ? "Sign in" : "Create account"}
           </Typography>
-          {mode === "up" && <TextField name="name" label="Name" required autoComplete="name" />}
+          {mode === "up" && (
+            <Stack direction="row" spacing={1.5}>
+              <TextField name="firstName" label="First name" required autoComplete="given-name" />
+              <TextField name="lastName" label="Last name" required autoComplete="family-name" />
+            </Stack>
+          )}
           <TextField name="email" label="Email" type="email" required autoComplete="email" />
           <TextField
             name="password"
