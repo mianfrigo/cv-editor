@@ -223,7 +223,7 @@ test("edit output marks every profile field, even empty ones", () => {
   expect(body).toContain('<span data-f="phone" data-ph="Phone"></span>');
   expect(body).toContain('data-f="email"');
   expect(body).toContain('data-f="location"');
-  expect(body).toContain('<h1 data-f="fullName" data-ph="Name">Your Name</h1>');
+  expect(body).toContain('<h1><span data-f="fullName" data-ph="Name">Your Name</span></h1>');
   expect(body).not.toContain("mailto:");
 });
 
@@ -246,10 +246,10 @@ test("profile links are fields and there is an add box for another one", () => {
 test("empty dated and skills sections stay visible with an add box", () => {
   const doc = starterDoc();
   expect(edit(doc)).toMatch(
-    /data-s="experience"[^>]*><h2 data-f="label" data-ph="Section title">Experience<\/h2><button[^>]*data-action="add-entry"/,
+    /data-s="experience"[^>]*><h2><span data-f="label" data-ph="Section title">Experience<\/span><\/h2><button[^>]*data-action="add-entry"/,
   );
   expect(edit(doc)).toMatch(
-    /data-s="skills"[^>]*><h2 data-f="label" data-ph="Section title">Skills<\/h2><button[^>]*data-action="add-entry"/,
+    /data-s="skills"[^>]*><h2><span data-f="label" data-ph="Section title">Skills<\/span><\/h2><button[^>]*data-action="add-entry"/,
   );
   expect(renderCv(doc)).not.toContain("Experience");
 });

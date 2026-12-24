@@ -7,8 +7,14 @@ import type { Template } from "./templates.ts";
  * editor can find (`data-f`), empty fields are kept so they can be filled in, and nothing links
  * anywhere. Never used for the PDF or thumbnails.
  */
-const field = (name: string, placeholder: string, text: string, el = "span", cls = "") =>
-  `<${el}${cls ? ` class="${cls}"` : ""} data-f="${name}" data-ph="${placeholder}">${esc(text)}</${el}>`;
+const field = (name: string, placeholder: string, text: string, el = "span", cls = "") => {
+  const attrs = `data-f="${name}" data-ph="${placeholder}"`;
+  const open = `<${el}${cls ? ` class="${cls}"` : ""}`;
+  // A block field is an inline span inside its block, so its focus outline hugs the text.
+  return el === "h1" || el === "h2" || el === "div"
+    ? `${open}><span ${attrs}>${esc(text)}</span></${el}>`
+    : `${open} ${attrs}>${esc(text)}</${el}>`;
+};
 
 /** True when there is no text outside the tags (breaks and non-breaking spaces do not count). */
 const blank = (html: string) => !/(?:^|>)[^<>]*[^\s<>]/.test(html.replaceAll("&nbsp;", " "));
