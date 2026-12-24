@@ -6,6 +6,7 @@
     "dev": "node --env-file-if-exists=../../.env --watch src/index.ts",
     "start": "node src/index.ts",
     "seed": "node --env-file-if-exists=../../.env src/seed.ts",
+    "admin:set": "node --env-file-if-exists=../../.env src/set-admin.ts",
     "typecheck": "tsc -p .",
     "test": "vitest run"
   },
@@ -15,6 +16,7 @@
     "@cv/render": "workspace:*",
     "@cv/schema": "workspace:*",
     "@hono/node-server": "^2.1.13",
+    "@supabase/supabase-js": "^2.121.0",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.5",
     "jose": "^6.3.1",

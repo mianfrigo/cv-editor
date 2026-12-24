@@ -15,6 +15,13 @@
       "when": 1798040598969,
       "tag": "0001_lock_data_api",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798114933577,
+      "tag": "0002_handy_mockingbird",
+      "breakpoints": true
     }
   ]
 }

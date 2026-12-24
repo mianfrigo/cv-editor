@@ -12,6 +12,7 @@ import {
 import type { SxProps, Theme } from "@mui/material/styles";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { useMe } from "./api.ts";
 import { supabase, useSession } from "./supabase.ts";
 import { tokens } from "./theme.ts";
 
@@ -76,10 +77,11 @@ export function ToolButton(props: React.ComponentProps<typeof IconButton>) {
   );
 }
 
-/** Account avatar with a Sign out menu. */
+/** Account avatar with its menu. */
 export function UserMenu() {
   const navigate = useNavigate();
   const user = useSession()?.user;
+  const me = useMe();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const name = user?.user_metadata?.name || user?.email || "?";
   return (
@@ -103,6 +105,16 @@ export function UserMenu() {
             {user?.email}
           </Typography>
         </MenuItem>
+        {me.data?.role === "admin" && (
+          <MenuItem
+            onClick={() => {
+              setAnchor(null);
+              navigate("/admin");
+            }}
+          >
+            Users
+          </MenuItem>
+        )}
         <MenuItem
           onClick={() => {
             setAnchor(null);

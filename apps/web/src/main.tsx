@@ -5,6 +5,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, Navigate, Outlet, useNavigation } from "react-router";
 import { RouterProvider } from "react-router/dom";
+import { clearOnUserChange } from "./api.ts";
 import { useSession } from "./supabase.ts";
 import { theme } from "./theme.ts";
 import { Loading } from "./ui.tsx";
@@ -29,9 +30,14 @@ function RequireSession() {
 const router = createBrowserRouter([
   { path: "/login", lazy: async () => ({ Component: (await import("./Login.tsx")).Login }) },
   {
+    path: "/reset-password",
+    lazy: async () => ({ Component: (await import("./ResetPassword.tsx")).ResetPassword }),
+  },
+  {
     element: <RequireSession />,
     children: [
       { path: "/", lazy: async () => ({ Component: (await import("./Dashboard.tsx")).Dashboard }) },
+      { path: "/admin", lazy: async () => ({ Component: (await import("./Admin.tsx")).Admin }) },
       {
         path: "/cv/:id",
         lazy: async () => ({ Component: (await import("./editor/Editor.tsx")).Editor }),
@@ -41,6 +47,8 @@ const router = createBrowserRouter([
 ]);
 
 const queryClient = new QueryClient();
+// The next account on this tab must not see this one's data.
+clearOnUserChange(queryClient);
 
 createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>

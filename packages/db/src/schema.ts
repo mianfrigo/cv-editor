@@ -1,9 +1,19 @@
 import type { CvDoc } from "@cv/schema";
-import { index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  check,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { authUsers } from "drizzle-orm/supabase";
 
 // Users live in Supabase Auth (the `auth.users` table); the app never writes to it.
-// Both tables below have row level security on and no policies, so Supabase's own
+// The tables below have row level security on and no policies, so Supabase's own
 // data API (anon and authenticated keys) cannot read them. The API connects as the
 // database owner, which bypasses RLS, and checks ownership itself.
 export const cvs = pgTable(
@@ -33,4 +43,28 @@ export const cvVersions = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => [index("cv_versions_cv_id_idx").on(t.cvId, t.createdAt)],
+).enableRLS();
+
+/** What the app knows about an account beyond Supabase Auth. Made on the first API request. */
+export const profiles = pgTable(
+  "profiles",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    role: text("role").$type<"user" | "admin">().notNull().default("user"),
+    suspendedAt: timestamp("suspended_at"),
+    firstName: text("first_name").notNull().default(""),
+    lastName: text("last_name").notNull().default(""),
+    headline: text("headline").notNull().default(""),
+    phone: text("phone").notNull().default(""),
+    country: text("country").notNull().default(""),
+    state: text("state").notNull().default(""),
+    city: text("city").notNull().default(""),
+    photo: text("photo"),
+  },
+  (t) => [
+    check("profiles_role", sql`${t.role} in ('user', 'admin')`),
+    uniqueIndex("profiles_one_admin").on(t.role).where(sql`${t.role} = 'admin'`),
+  ],
 ).enableRLS();

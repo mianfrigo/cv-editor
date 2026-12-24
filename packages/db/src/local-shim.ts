@@ -13,6 +13,7 @@ await db.$client.query(`
   END $$;
   CREATE SCHEMA IF NOT EXISTS auth;
   CREATE TABLE IF NOT EXISTS auth.users (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email text UNIQUE);
+  ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS created_at timestamptz DEFAULT now();
 `);
 await db.$client.end();
 console.log("local auth stand-ins created");

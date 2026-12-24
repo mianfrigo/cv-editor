@@ -16,6 +16,7 @@
     "db:generate": "pnpm --filter @cv/db generate",
     "db:migrate": "pnpm --filter @cv/db migrate",
     "db:seed": "pnpm --filter @cv/api seed",
+    "admin:set": "pnpm --filter @cv/api admin:set",
     "db:local-shim": "pnpm --filter @cv/db local-shim"
   },
   "devDependencies": {

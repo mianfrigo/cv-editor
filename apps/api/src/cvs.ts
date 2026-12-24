@@ -33,7 +33,7 @@ async function sendPdf(c: Context, html: string, disposition: string) {
   }
 }
 
-const isUuid = (s: string) =>
+export const isUuid = (s: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
 export const cvRoutes = new Hono<AuthEnv>()
