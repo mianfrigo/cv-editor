@@ -31,6 +31,7 @@ import { useNavigate, useParams } from "react-router";
 import { api, type Cv } from "../api.ts";
 import { tokens } from "../theme.ts";
 import { dotted, Loading, pagePx, ToolButton, UserMenu, Window } from "../ui.tsx";
+import { pruneLinks, writeField } from "./fields.ts";
 import { Inspector } from "./Inspector.tsx";
 import { PageCanvas } from "./PageCanvas.tsx";
 import { type Preset, SectionRail } from "./SectionRail.tsx";
@@ -228,7 +229,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   const section = state.doc.sections[selectedKey];
   const template = getTemplate(state.doc.template);
 
-  const parts = useMemo(() => renderParts(state.doc, { shadow: true }), [state.doc]);
+  const parts = useMemo(() => renderParts(state.doc, { edit: true, shadow: true }), [state.doc]);
 
   const exportPdf = async () => {
     setExporting(true);
@@ -577,6 +578,28 @@ function LoadedEditor({ cv }: { cv: Cv }) {
                 zoom={zoom}
                 onFit={setFit}
                 selected={selectedKey}
+                onField={(ref, value) =>
+                  edit((d) => {
+                    writeField(d, ref, value);
+                  })
+                }
+                onRich={(ref, html) =>
+                  edit((d) => {
+                    writeField(d, ref, html);
+                  })
+                }
+                onFieldBlur={(ref) => {
+                  // Links left empty are dropped once the user moves on, never while typing.
+                  const s = current.current.doc.sections[ref.section];
+                  if (
+                    ref.field.startsWith("link:") &&
+                    s?.type === "profile" &&
+                    s.links.some((l) => !l)
+                  )
+                    edit((d) => pruneLinks(d, ref.section));
+                }}
+                onUndo={undo}
+                onRedo={redo}
               />
             </Box>
           </Box>

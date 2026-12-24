@@ -3,19 +3,8 @@ import FormatItalic from "@mui/icons-material/FormatItalic";
 import FormatListBulleted from "@mui/icons-material/FormatListBulleted";
 import { Box, Paper, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
 import { useEffect } from "react";
-
-const extensions = [
-  StarterKit.configure({
-    heading: false,
-    blockquote: false,
-    code: false,
-    codeBlock: false,
-    horizontalRule: false,
-    strike: false,
-  }),
-];
+import { richExtensions } from "./richExtensions.ts";
 
 export function RichText({
   value,
@@ -27,7 +16,7 @@ export function RichText({
   label: string;
 }) {
   const editor = useEditor({
-    extensions,
+    extensions: richExtensions,
     content: value,
     editorProps: { attributes: { "aria-label": label, role: "textbox", "aria-multiline": "true" } },
     onUpdate: ({ editor }) => onChange(editor.getHTML()),
