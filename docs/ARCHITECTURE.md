@@ -6,30 +6,30 @@ collaboration.
 
 ## 1. Tech stack
 
-| Layer         | Choice                                                   | Why                                                                                                                                                                                    |
-| ------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Language      | TypeScript everywhere, Node 24                           | One language for the browser, the API and the shared packages. Node 24 runs `.ts` files directly (type stripping), so the API and the shared packages need no build step.              |
-| Monorepo      | pnpm workspaces + Turborepo                              | pnpm links the workspace packages; Turborepo runs `lint`, `typecheck`, `test`, `build` in dependency order and caches the results.                                                     |
-| Frontend      | React 19, Vite, React Router, TanStack Query             | Vite for a fast dev server and build. TanStack Query holds server state (CV list, saves); the CV being edited is plain React state. No global store is needed.                         |
-| Rich text     | TipTap (ProseMirror)                                     | Gives clean, predictable HTML for descriptions; HTML in equals HTML out, so a save does not change the text by re-encoding it.                                                         |
-| CV rendering  | `@cv/render`: plain functions that return an HTML string | The same function feeds the in-browser preview (a sandboxed `<iframe srcdoc>`) and the server PDF. What you see is what you print.                                                     |
-| Backend       | Hono on Node (`@hono/node-server`)                       | Small, standards-based (`Request`/`Response`), built-in streaming helpers.                                                                                                             |
-| Validation    | zod (`@cv/schema`)                                       | One schema shared by the browser and the API; the API validates every write.                                                                                                           |
-| Database      | Supabase Postgres + Drizzle ORM / drizzle-kit            | A CV is one JSON document, stored as `jsonb`; relational tables for CVs and versions. Drizzle gives typed queries and SQL migrations checked into git.                                 |
-| Auth          | Supabase Auth (email + password to start)                | The browser signs in with `supabase-js` and sends the access token as a Bearer header. The API verifies it against the project's JWKS (`jose`). Social logins are a dashboard setting. |
-| AI            | Anthropic SDK, `claude-opus-5-6`, streaming              | One endpoint, one model; text streams to the browser as it is written.                                                                                                                 |
-| PDF           | Playwright (Chromium) `page.pdf()`                       | Prints the exact HTML the preview shows.                                                                                                                                               |
-| Lint / format | Biome                                                    | One fast tool for both.                                                                                                                                                                |
-| Tests         | Vitest                                                   | Unit tests per package; API tests against a real Postgres in CI.                                                                                                                       |
-| CI            | GitHub Actions                                           | Lint, typecheck, test (with a Postgres service), build on every push and pull request.                                                                                                 |
-| Local infra   | Docker Compose (Postgres only)                           | A throwaway Postgres for the API tests, with stand-ins for Supabase's `auth` schema (`pnpm db:local-shim`).                                                                            |
+| Layer         | Choice                                                   | Why                                                                                                                                                                                              |
+| ------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Language      | TypeScript everywhere, Node 24                           | One language for the browser, the API and the shared packages. Node 24 runs `.ts` files directly (type stripping), so the API and the shared packages need no build step.                        |
+| Monorepo      | pnpm workspaces + Turborepo                              | pnpm links the workspace packages; Turborepo runs `lint`, `typecheck`, `test`, `build` in dependency order and caches the results.                                                               |
+| Frontend      | React 19, Vite, React Router, TanStack Query             | Vite for a fast dev server and build. TanStack Query holds server state (CV list, saves); the CV being edited is plain React state. No global store is needed.                                   |
+| Rich text     | TipTap (ProseMirror)                                     | Gives clean, predictable HTML for descriptions; HTML in equals HTML out, so a save does not change the text by re-encoding it.                                                                   |
+| CV rendering  | `@cv/render`: plain functions that return an HTML string | The same code feeds the editor (the CV in a shadow root, edited on the page), the thumbnails and PDF preview (a sandboxed `<iframe srcdoc>`) and the server PDF. What you see is what you print. |
+| Backend       | Hono on Node (`@hono/node-server`)                       | Small, standards-based (`Request`/`Response`), built-in streaming helpers.                                                                                                                       |
+| Validation    | zod (`@cv/schema`)                                       | One schema shared by the browser and the API; the API validates every write.                                                                                                                     |
+| Database      | Supabase Postgres + Drizzle ORM / drizzle-kit            | A CV is one JSON document, stored as `jsonb`; relational tables for CVs and versions. Drizzle gives typed queries and SQL migrations checked into git.                                           |
+| Auth          | Supabase Auth (email + password to start)                | The browser signs in with `supabase-js` and sends the access token as a Bearer header. The API verifies it against the project's JWKS (`jose`). Social logins are a dashboard setting.           |
+| AI            | Anthropic SDK, `claude-opus-5-6`, streaming              | One endpoint, one model; text streams to the browser as it is written.                                                                                                                           |
+| PDF           | Playwright (Chromium) `page.pdf()`                       | Prints the same HTML and CSS the page shows.                                                                                                                                                     |
+| Lint / format | Biome                                                    | One fast tool for both.                                                                                                                                                                          |
+| Tests         | Vitest                                                   | Unit tests per package; API tests against a real Postgres in CI.                                                                                                                                 |
+| CI            | GitHub Actions                                           | Lint, typecheck, test (with a Postgres service), build on every push and pull request.                                                                                                           |
+| Local infra   | Docker Compose (Postgres only)                           | A throwaway Postgres for the API tests, with stand-ins for Supabase's `auth` schema (`pnpm db:local-shim`).                                                                                      |
 
 ## 2. Repository layout
 
 ```
 cv-editor/
 ├─ apps/
-│  ├─ web/            React app (Vite). Dashboard, editor, preview, AI panel.
+│  ├─ web/            React app (Vite). Dashboard, editor (editing on the page), AI popover.
 │  └─ api/            Hono server. Auth, CV CRUD, versions, AI stream, PDF.
 ├─ packages/
 │  ├─ schema/         @cv/schema: zod model of a CV, defaults, JSON merge patch.
@@ -50,11 +50,11 @@ and Node 24 all read it as is. Only `apps/web` has a build step.
 ```
  Browser (apps/web)
  ┌──────────────────────────────────────────────────────────────┐
- │ Editor form ──► CV state ──► renderCv() ──► <iframe srcdoc>  │
+ │ CV page (shadow root) ◄──► CV state ──► renderParts()        │
  │      │              │                                        │
  │      │      debounced JSON merge patch (1 s)                 │
  │      ▼              ▼                                        │
- │ AI panel        TanStack Query        supabase-js (sign in)  │
+ │ AI popover      TanStack Query        supabase-js (sign in)  │
  └──────┬──────────────┬─────────────────────┬─────────────────┘
         │ fetch stream │ fetch (Bearer JWT)  │ HTTPS
  ┌──────▼──────────────▼────────────────────────────────────────┐

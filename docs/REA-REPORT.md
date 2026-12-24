@@ -364,7 +364,7 @@ upstream.
 | **Bug 1:** template switch wipes user colours                      | `doc.style` holds only user overrides and is never reset on template change (tested in `render.test.ts`)                                                                                         |
 | Text edits PATCH the whole CV                                      | JSON Merge Patch (RFC 7386) with only what changed, 1 s debounce — `diffPatch` / `mergePatch` in `packages/schema/src/merge-patch.ts`, autosave in `apps/web/src/editor/Editor.tsx`              |
 | **Bug 2:** TinyMCE re-encodes text, causing phantom saves          | TipTap (clean HTML out), server-side `sanitize-html` allow-list (`apps/api/src/sanitize.ts`), and the client skips empty diffs                                                                   |
-| Client preview (styled-components) vs separate server PDF renderer | One `renderCv(doc) → HTML string` used by the browser preview (sandboxed `<iframe srcdoc>`) **and** the PDF (`apps/api/src/pdf.ts`)                                                              |
+| Client preview (styled-components) vs separate server PDF renderer | One renderer (`renderParts` / `renderCv`) used by the editor (a shadow root), the thumbnails and PDF preview (a sandboxed `<iframe srcdoc>`) **and** the PDF (`apps/api/src/pdf.ts`)             |
 | JWT in headers, refreshed per response                             | Supabase Auth: `supabase-js` refreshes the access token, the API verifies it per request (`apps/api/src/auth.ts`). Same origin: Vite proxies `/api` in dev, the API serves the web build in prod |
 | One streaming `POST suggestions` with a `task` field               | Same: `POST /api/ai/suggest { task, text, context }` → streamed `text/plain` — `apps/api/src/ai.ts`                                                                                              |
 | Raw chunks labelled `text/event-stream`                            | Honest `text/plain` via Hono `streamText`                                                                                                                                                        |
@@ -415,10 +415,14 @@ apps/web/src
   main.tsx      router + session guard
   api.ts        fetch helpers, auth client, streaming suggest()
   Login.tsx, Dashboard.tsx
-  editor/Editor.tsx    form, autosave, template/accent, history, preview iframe
-  editor/RichText.tsx  TipTap with bold/italic/list
-  editor/AiButton.tsx  streams a suggestion, Insert/Discard
-  editor/text.ts       textToHtml, htmlToText, cvToText (+ test)
+  editor/Editor.tsx       state, undo/redo, autosave, template/style/history panels, section handlers
+  editor/PageCanvas.tsx   the CV in a shadow root: typing on the page, hover/selection, overlay
+  editor/Controls.tsx     section, entry and photo bars that float over the page
+  editor/InlineRich.tsx   TipTap editor that takes the place of one description block
+  editor/Popovers.tsx, AiPopover.tsx, AddSectionMenu.tsx   link/level boxes, AI box, add-section menu
+  editor/fields.ts, structure.ts   where a piece of text lives and how entries/sections move (+ tests)
+  editor/AiAssist.tsx     streams a suggestion, diff, Use this/Dismiss
+  editor/text.ts          textToHtml, htmlToText, cvToText (+ test)
 packages/schema  zod CvDoc, starterDoc(), AI_TASKS, mergePatch/diffPatch (+ tests)
 packages/render  templates (classic, split), renderCv() (+ tests)
 packages/db      Drizzle schema (cvs + cv_versions, users in Supabase `auth.users`), migrate.ts, drizzle/
@@ -483,8 +487,18 @@ Environment variables (`.env.example`): `DATABASE_URL`, `SUPABASE_URL`, `VITE_SU
   format check fail on Windows.
 - **Biome formats Markdown too:** run `pnpm format` before committing docs.
 - **Hono 5** types `res.json()` as `unknown` in tests — cast with a helper (see `app.test.ts`).
-- **CSS preview:** the A4 iframe uses `zoom: 0.75`, `flex: none` and `justify-content: safe center`
-  so it doesn't shrink or clip on narrow screens.
+- **Editing on the page:** the editor shows the CV in a shadow root (`PageCanvas`), not an iframe; the
+  iframe (`PageFrame`) is only for thumbnails and the PDF preview. Things that bit:
+  - A shadow root ignores `@font-face`, so the font `<link>` tags go into the document head once.
+  - Typing edits the on-screen DOM and the state; the page is only redrawn from the document when
+    something else changes (a "typing" flag), because a redraw drops the caret.
+  - Some templates lay the side column out as `display: contents`: such a section has no box, so
+    rectangles and scrolling use its children's boxes, and an outline cannot draw on it.
+  - The page frame uses `overflow: clip`; `hidden` makes it a scroll container that swallows
+    `scrollIntoView`.
+  - Web unit tests run in Node without a DOM; the page behaviour was checked with Playwright scripts.
+- **CSS preview:** the A4 iframe in the PDF preview uses `zoom: 0.75`, `flex: none` and
+  `justify-content: safe center` so it doesn't shrink or clip on narrow screens.
 - **Turbo** may call a globally installed older `pnpm.cmd`; it works, but `corepack enable`
   makes the versions match.
 
