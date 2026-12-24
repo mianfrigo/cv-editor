@@ -152,9 +152,19 @@ export function PageCanvas(props: {
   const typing = useRef(false);
   const written = useRef<string | undefined>(undefined);
   // The description being edited in place: its place in the document and the block it takes over.
-  const [rich, setRich] = useState<{ ref: FieldRef; host: HTMLElement; value: string }>();
-  // Bumped when a description closes so the page is redrawn from the document.
-  const [nonce, setNonce] = useState(0);
+  const [rich, setRich] = useState<{
+    id: number;
+    ref: FieldRef;
+    host: HTMLElement;
+    value: string;
+  }>();
+  const richCount = useRef(0);
+  // The description open right now, and the html each one last held, so a closed one can be put back
+  // by itself: redrawing the whole page on close would drop the focus of whatever was clicked next.
+  const activeRich = useRef<HTMLElement | undefined>(undefined);
+  const richHtml = useRef(new WeakMap<HTMLElement, string>());
+  const closed = useRef(new Set<HTMLElement>());
+  const keepClosed = useRef(false);
   // The field an undo/redo key was pressed in: the redraw takes focus away, so it is given back.
   const refocus = useRef<{ ref: FieldRef; at: number } | undefined>(undefined);
   const { w: PW, h: PH } = pagePx(props.size);
@@ -206,7 +216,7 @@ export function PageCanvas(props: {
     if (!el) return;
     const root = el.shadowRoot ?? el.attachShadow({ mode: "open" });
     const html = `<style>${parts.css}${canvasCss}</style>${parts.body}`;
-    const key = `${nonce}${html}`;
+    const key = html;
     if (typing.current && root.firstChild) {
       // The field on screen is already up to date, and a rewrite would drop the caret.
       written.current = key;
@@ -230,7 +240,17 @@ export function PageCanvas(props: {
     const want = back && Date.now() - back.at < 500 ? back.ref : fresh;
     if (want) focusField(root, want);
     if (fresh) focused.current = fresh;
-  }, [parts, nonce]);
+  }, [parts]);
+
+  // Puts a closed description back as plain markup, once the editor has left its block.
+  useLayoutEffect(() => {
+    for (const h of closed.current) {
+      if (!h.isConnected) continue;
+      h.innerHTML = richHtml.current.get(h) ?? "";
+      h.toggleAttribute("data-blank", !h.textContent?.trim());
+    }
+    closed.current.clear();
+  });
 
   // Typing, pasting and keys on plain fields, handled once for the whole page.
   useEffect(() => {
@@ -253,8 +273,11 @@ export function PageCanvas(props: {
       const h = (e.target as Element | null)?.closest?.<HTMLElement>("[data-rich]");
       const ref = h ? refOf(h) : undefined;
       if (!h || !ref) return;
+      if (keepClosed.current || activeRich.current === h) return;
       typing.current = true;
-      setRich((cur) => (cur?.host === h ? cur : { ref, host: h, value: h.innerHTML }));
+      activeRich.current = h;
+      richHtml.current.set(h, h.innerHTML);
+      setRich({ id: ++richCount.current, ref, host: h, value: h.innerHTML });
     };
     const at = (e: Event) => {
       const t = e.target as Element | null;
@@ -286,14 +309,24 @@ export function PageCanvas(props: {
     root.addEventListener("pointermove", over);
     root.addEventListener("focusin", pick);
     root.addEventListener("click", pick);
+    // A description that kept focus after Escape is opened again with Enter or Space.
+    const reopen = (ev: Event) => {
+      const e = ev as KeyboardEvent;
+      if ((e.key === "Enter" || e.key === " ") && (e.target as Element).matches?.("[data-rich]")) {
+        e.preventDefault();
+        open(e);
+      }
+    };
     root.addEventListener("focusin", open);
     root.addEventListener("click", open);
+    root.addEventListener("keydown", reopen);
     const offs = [
       () => root.removeEventListener("pointermove", over),
       () => root.removeEventListener("focusin", pick),
       () => root.removeEventListener("click", pick),
       () => root.removeEventListener("focusin", open),
       () => root.removeEventListener("click", open),
+      () => root.removeEventListener("keydown", reopen),
       on("input", (_, t, ref) => {
         const value = cleanText(t.textContent ?? "");
         if (!value) t.replaceChildren();
@@ -339,6 +372,33 @@ export function PageCanvas(props: {
       first?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     },
   }));
+
+  /** A description's editor goes away; the block itself is restored by the effect above. */
+  const close = (h: HTMLElement) => {
+    closed.current.add(h);
+    if (activeRich.current === h) {
+      activeRich.current = undefined;
+      typing.current = false;
+      setRich(undefined);
+    } else moved();
+  };
+  /** Escape (0) or Tab (1, -1) in a description: leave it for its block or the next/previous field. */
+  const leave = (h: HTMLElement, dir: -1 | 0 | 1) => {
+    const root = host.current?.shadowRoot;
+    if (!root) return false;
+    const stops = [
+      ...root.querySelectorAll<HTMLElement>(
+        '[contenteditable="plaintext-only"], [data-rich], button.add-box',
+      ),
+    ];
+    const target = dir === 0 ? h : stops[stops.indexOf(h) + dir];
+    if (!target) return false;
+    close(h);
+    keepClosed.current = dir === 0;
+    target.focus();
+    keepClosed.current = false;
+    return true;
+  };
 
   const rectOf = (t: Target) => {
     const root = host.current?.shadowRoot;
@@ -395,15 +455,16 @@ export function PageCanvas(props: {
       </Box>
       {rich && (
         <InlineRich
+          key={rich.id}
           host={rich.host}
           value={rich.value}
           label={rich.host.dataset.ph ?? "Description"}
-          onChange={(html) => handlers.current.onRich?.(rich.ref, html)}
-          onClose={() => {
-            typing.current = false;
-            setRich(undefined);
-            setNonce((n) => n + 1);
+          onChange={(html) => {
+            richHtml.current.set(rich.host, html);
+            handlers.current.onRich?.(rich.ref, html);
           }}
+          onClose={() => close(rich.host)}
+          onLeave={(dir) => leave(rich.host, dir)}
         />
       )}
     </Box>

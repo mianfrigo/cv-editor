@@ -7,7 +7,6 @@ import {
   Menu,
   MenuItem,
   Paper,
-  Stack,
   Typography,
 } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
@@ -53,38 +52,6 @@ export function Loading() {
     <Box sx={{ display: "grid", placeItems: "center", minHeight: "60vh" }}>
       <CircularProgress aria-label="Loading" />
     </Box>
-  );
-}
-
-/** A soft-rounded group of controls, like the groups of the properties panel. */
-export function Group(props: { title: string; hint?: string; children: ReactNode }) {
-  return (
-    <Paper
-      variant="outlined"
-      sx={{ mx: 2, mt: 2, p: 1.75, pb: 2, bgcolor: tokens.soft, borderRadius: 3.5 }}
-    >
-      <Stack
-        direction="row"
-        sx={{
-          justifyContent: "space-between",
-          alignItems: "baseline",
-          pb: 1.25,
-          mb: 1.5,
-          borderBottom: 1,
-          borderColor: "divider",
-        }}
-      >
-        <Typography variant="subtitle2" component="h3">
-          {props.title}
-        </Typography>
-        {props.hint && (
-          <Typography variant="caption" color="text.secondary">
-            {props.hint}
-          </Typography>
-        )}
-      </Stack>
-      {props.children}
-    </Paper>
   );
 }
 

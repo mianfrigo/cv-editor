@@ -18,6 +18,8 @@ export function InlineRich(props: {
   label: string;
   onChange: (html: string) => void;
   onClose: () => void;
+  /** Escape (0) or Tab (1, -1) outside a list: leave for the block or the next/previous field. False: not handled. */
+  onLeave?: (dir: -1 | 0 | 1) => boolean;
 }) {
   const { host, value, label } = props;
   // The editor is created once; its callbacks must still reach the latest props.
@@ -34,7 +36,18 @@ export function InlineRich(props: {
     extensions: richExtensions,
     content: value,
     autofocus: "end",
-    editorProps: { attributes: { "aria-label": label, role: "textbox", "aria-multiline": "true" } },
+    editorProps: {
+      attributes: { "aria-label": label, role: "textbox", "aria-multiline": "true" },
+      handleKeyDown: (view, e) => {
+        if (e.key === "Escape") return latest.current.onLeave?.(0) ?? false;
+        if (e.key !== "Tab") return false;
+        // In a list, Tab indents; Escape is the way out.
+        const { $from } = view.state.selection;
+        for (let d = $from.depth; d > 0; d--)
+          if ($from.node(d).type.name === "listItem") return false;
+        return latest.current.onLeave?.(e.shiftKey ? -1 : 1) ?? false;
+      },
+    },
     onUpdate: ({ editor }) => latest.current.onChange(editor.getHTML()),
     // The toolbar never takes focus (see onMouseDown below), so a blur always means leaving.
     onBlur: () => latest.current.onClose(),

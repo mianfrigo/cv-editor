@@ -2,7 +2,6 @@ import { getTemplate, renderParts } from "@cv/render";
 import { type CvDoc, diffPatch, LANGUAGES, PAGE_SIZES, type Section } from "@cv/schema";
 import AddIcon from "@mui/icons-material/Add";
 import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
-import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
 import HistoryIcon from "@mui/icons-material/History";
 import MenuIcon from "@mui/icons-material/Menu";
@@ -34,7 +33,6 @@ import { AddSectionMenu, type Preset } from "./AddSectionMenu.tsx";
 import { AiPopover } from "./AiPopover.tsx";
 import { Controls, type Target } from "./Controls.tsx";
 import { type FieldRef, pruneLinks, readField, writeField } from "./fields.ts";
-import { Inspector } from "./Inspector.tsx";
 import { type CanvasHandle, type PageAction, PageCanvas } from "./PageCanvas.tsx";
 import { LevelPopover, LinkPopover } from "./Popovers.tsx";
 import { photoFromFile } from "./photo.ts";
@@ -48,8 +46,7 @@ import {
   removeEntry,
   setSkillLevel,
 } from "./structure.ts";
-import { cvToText } from "./text.ts";
-import type { EditSection, Of, State } from "./types.ts";
+import type { State } from "./types.ts";
 import { VersionsPanel } from "./VersionsPanel.tsx";
 import { stepZoom, ZoomBar } from "./ZoomBar.tsx";
 
@@ -135,9 +132,9 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   const [zoom, setZoom] = useState<number>();
   const [fit, setFit] = useState(0.78);
   const [navMenu, setNavMenu] = useState<HTMLElement | null>(null);
-  // The one side panel that is open: the section form, the page style or the version history.
-  const [panel, setPanel] = useState<"edit" | "style" | "history" | null>("edit");
-  const togglePanel = (p: "edit" | "style" | "history") => setPanel((v) => (v === p ? null : p));
+  // The one side panel that is open: the page style or the version history.
+  const [panel, setPanel] = useState<"style" | "history" | null>(null);
+  const togglePanel = (p: "style" | "history") => setPanel((v) => (v === p ? null : p));
   const [savedAt, setSavedAt] = useState(() => Date.parse(cv.updatedAt) || Date.now());
   const versions = useQuery({ queryKey: ["versions", cv.id], queryFn: () => api.versions(cv.id) });
   // Keeps "edited 5 min ago" fresh.
@@ -209,11 +206,6 @@ function LoadedEditor({ cv }: { cv: Cv }) {
       const doc = structuredClone(s.doc);
       fn(doc);
       return { ...s, doc };
-    });
-  const editSection: EditSection = (key, type, fn) =>
-    edit((d) => {
-      const s = d.sections[key];
-      if (s?.type === type) fn(s as Of<typeof type>);
     });
 
   /** Where a new or copied section goes: after `after` in its column, else at the end of main (or side). */
@@ -309,7 +301,6 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   );
   const items = keys.map((key) => ({ key, section: state.doc.sections[key] as Section }));
   const selectedKey = selected && keys.includes(selected) ? selected : (keys[0] ?? "");
-  const section = state.doc.sections[selectedKey];
   const template = getTemplate(state.doc.template);
 
   const parts = useMemo(() => renderParts(state.doc, { edit: true, shadow: true }), [state.doc]);
@@ -400,16 +391,6 @@ function LoadedEditor({ cv }: { cv: Cv }) {
               {fullName ? `${fullName} · ` : ""}edited {ago(savedAt)}
             </Typography>
           </Box>
-          <Tooltip title={panel === "edit" ? "Hide edit panel" : "Show edit panel"}>
-            <ToolButton
-              aria-label="Edit panel"
-              aria-pressed={panel === "edit"}
-              onClick={() => togglePanel("edit")}
-              sx={iconSx(panel === "edit")}
-            >
-              <DescriptionOutlined fontSize="small" />
-            </ToolButton>
-          </Tooltip>
           <Tooltip title="Undo">
             <span>
               <ToolButton aria-label="Undo" disabled={past.current.length === 0} onClick={undo}>
@@ -582,15 +563,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           overflow: { xs: "visible", lg: "hidden" },
         }}
       >
-        <SectionRail
-          items={items}
-          selected={selectedKey}
-          onSelect={(k) => {
-            pick(k);
-            setPanel("edit");
-          }}
-          onAdd={addSection}
-        />
+        <SectionRail items={items} selected={selectedKey} onSelect={pick} onAdd={addSection} />
         <Box sx={{ position: "relative", minHeight: 0, display: "flex", flexDirection: "column" }}>
           <Box
             component="section"
@@ -810,16 +783,6 @@ function LoadedEditor({ cv }: { cv: Cv }) {
             onFit={() => setZoom(undefined)}
           />
         </Box>
-        {panel === "edit" && (
-          <Inspector
-            selectedKey={selectedKey}
-            section={section}
-            editSection={editSection}
-            context={() => cvToText(state.doc)}
-            language={state.doc.language ?? "en"}
-            onClose={() => setPanel(null)}
-          />
-        )}
         {panel === "style" && (
           <StylePanel
             state={state}
