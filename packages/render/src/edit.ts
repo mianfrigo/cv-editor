@@ -26,7 +26,7 @@ export function renderSectionEdit(s: Section, t: Template): string {
       const photo =
         s.photo && PHOTO_PATTERN.test(s.photo)
           ? `<img class="photo" data-f="photo" src="${s.photo}" alt="">`
-          : "";
+          : `<button type="button" class="photo photo-add" data-f="photo" data-action="photo">Add photo</button>`;
       const contact = [
         field("email", "Email", s.email),
         field("phone", "Phone", s.phone),
