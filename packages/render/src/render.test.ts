@@ -377,3 +377,14 @@ test("contact details that look like emails are linked, and hostile ones render 
   html(`!@!.${"!.".repeat(40_000)} `);
   expect(performance.now() - t0).toBeLessThan(500);
 });
+
+test("without a photo the editing page offers an upload box; the CV itself shows nothing", () => {
+  const doc = starterDoc();
+  expect(edit(doc)).toContain('class="photo photo-add" data-f="photo" data-action="photo"');
+  expect(renderCv(doc)).not.toContain('class="photo');
+
+  const profile = doc.sections.profile;
+  if (profile?.type !== "profile") throw new Error("starter doc changed");
+  profile.photo = PIXEL;
+  expect(edit(doc)).not.toContain("photo-add");
+});
