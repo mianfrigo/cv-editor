@@ -2,7 +2,7 @@ import type { ProfilePatch } from "@cv/schema";
 import type { Me } from "../../../types/api.types.ts";
 
 /** What the settings form holds. */
-export type Fields = Omit<Me, "role">;
+export type Fields = Omit<Me, "role" | "setupPending">;
 
 /**
  * What to save: only what was edited since the form was filled or last saved, so a form left open

@@ -20,7 +20,7 @@ Original CV editor: edits and A4 preview share one renderer, so the preview is t
 
 ## Capabilities and Constraints
 
-- Screens: login/sign-up, dashboard (list of CVs), editor (form + live A4 preview), AI suggest panel (streamed text), version history with restore, template switch (two templates today: classic, split), PDF export.
+- Screens: sign-in, invitation setup, dashboard (list of CVs), editor (form + live A4 preview), AI suggest panel (streamed text), version history with restore, template switch (two templates today: classic, split), PDF export.
 - CV model: profile, text, dated, skills sections; layout main/side; style accent/text/background/font.
 - Frontend is React 19 + Vite, plain CSS in `apps/web/src/styles.css`.
 - Layout is free to restructure (panels may move); function must stay.

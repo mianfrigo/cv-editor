@@ -1,5 +1,5 @@
 import { db, profiles } from "@cv/db";
-import { ProfilePatch } from "@cv/schema";
+import { ProfilePatch, ProfileSetup } from "@cv/schema";
 import { eq } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { createFactory } from "hono/factory";
@@ -17,6 +17,7 @@ const dto = (c: Context<AuthEnv>, p: AuthEnv["Variables"]["profile"]) => ({
   state: p.state,
   city: p.city,
   photo: p.photo,
+  setupPending: p.setupPending,
 });
 
 // Without it the body is not read, and a save would report success having changed nothing.
@@ -40,6 +41,18 @@ export const meRoutes = new Hono<AuthEnv>()
       const [row] = await db
         .update(profiles)
         .set(json)
+        .where(eq(profiles.userId, c.var.userId))
+        .returning();
+      return c.json(dto(c, row ?? c.var.profile));
+    }),
+  )
+
+  .post(
+    "/setup",
+    defineHandler({ header: jsonBody, json: ProfileSetup })(async (c, { json }) => {
+      const [row] = await db
+        .update(profiles)
+        .set({ ...json, setupPending: false })
         .where(eq(profiles.userId, c.var.userId))
         .returning();
       return c.json(dto(c, row ?? c.var.profile));

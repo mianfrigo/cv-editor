@@ -93,7 +93,7 @@ function Details({ me }: { me: Me }) {
   const queryClient = useQueryClient();
   /** The values the form was filled with, or last saved. */
   const [saved, setSaved] = useState<Fields>(() => {
-    const { role: _, ...fields } = me;
+    const { role: _, setupPending: __, ...fields } = me;
     return fields;
   });
   const [form, setForm] = useState(saved);

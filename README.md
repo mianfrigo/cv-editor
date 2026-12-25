@@ -24,12 +24,13 @@ Supabase setup (once):
 
 1. Create a project. Copy the project URL and the publishable key (Project settings > API) and the
    Postgres connection string (Connect) into `.env`.
-2. Authentication > Sign In / Providers > Email: leave "Confirm email" on, or turn it off while
-   developing. Under Authentication > URL Configuration, set the site URL to `http://localhost:5173` and
-   add the same address to Redirect URLs.
+2. Authentication > Sign In / Providers: turn **off** "Allow new users to sign up". People get an
+   account by invitation only. Under Authentication > URL Configuration, set the site URL to
+   `http://localhost:5173` and add the same address to Redirect URLs.
 3. Under Project settings > JWT Keys, use the default asymmetric signing keys. The API verifies
    tokens against the project's published keys; legacy shared-secret (HS256) projects are not supported.
-4. Sign up in the app. `pnpm db:seed` then adds a sample CV to that account (`SEED_EMAIL` in `.env`).
+4. Create your own account under Authentication > Users > **Add user**, with "Auto Confirm User"
+   ticked. `pnpm db:seed` then adds a sample CV to it (`SEED_EMAIL` in `.env`).
 
 The tables have row level security on and no policies, and the API connects as the database
 owner, so Supabase's own data API cannot read them. Do not add policies without a reason.
@@ -82,17 +83,37 @@ pnpm db:local-shim && pnpm db:migrate && pnpm test
 ## Accounts and the admin
 
 There are two roles, `user` and `admin`, with one admin at most. The admin gets a **Users** page
-(account menu) to suspend, restore and delete accounts and to send password reset emails. Once:
+(account menu) to invite people, resend invitations, suspend, restore and delete accounts and send
+password reset emails. Once:
 
 1. Set `SUPABASE_SERVICE_ROLE_KEY` (Project settings > API keys; **secret**, server only) and
    `APP_URL` (where the app is served, e.g. `http://localhost:5173`) in the API's environment.
 2. In Supabase, add `<APP_URL>/reset-password` under Authentication > URL Configuration > Redirect
    URLs, and configure **custom SMTP**: the built-in email service only delivers to members of your
    project's team, 2 messages an hour.
-3. `pnpm db:migrate`, then sign up in the app, confirm the email and run `pnpm admin:set <your email>`.
+3. `pnpm db:migrate`, create your account with **Add user** as above and run
+   `pnpm admin:set <your email>`.
    On a local database set up earlier, run `pnpm db:local-shim` once more first.
 4. In Supabase, turn on **require current password when updating** in the Authentication password
-   settings (the reset email flow is not affected). Also set a spend limit on the Anthropic workspace.
+   settings (accepting an invitation and the reset email are not affected). Also set a spend limit on the Anthropic workspace.
+
+### Invitations
+
+The admin invites an address. Supabase emails a link that works once; the person accepts it, chooses
+a password and fills in their name, headline and contact info. Once, in Supabase:
+
+1. Authentication > URL Configuration: add `<APP_URL>/accept-invite` to Redirect URLs. Without it the
+   link in the email goes to the wrong page.
+2. Authentication > Email Templates > Invite user: paste [`docs/email/invite.html`](docs/email/invite.html),
+   with the subject "You're invited to CV Editor".
+3. Set Email OTP expiration to 86400 seconds (24 hours). It applies to password reset links too.
+4. Check that "Allow new users to sign up" is off.
+5. Check that the email limit under Authentication > Rate Limits is enough. Mail to other people needs
+   custom SMTP, and with Resend a verified domain.
+6. Send one invitation to an address that is not your own.
+
+Invitations need the Supabase database. With a [local database](#local-database) the invited account
+is not in the stand-in: the email goes out, then the request fails.
 
 Suspending bans the account in Supabase and marks it in the database, which the API checks on every
 request, so a token already issued stops working at once.
@@ -124,7 +145,7 @@ project.
 4. On the service, add a **Secret File** named `prod-ca-2021.crt` (Supabase: Database settings > SSL),
    then deploy again.
 5. In Supabase, under Authentication > URL Configuration, set the Site URL to `APP_URL` and add
-   `<APP_URL>` and `<APP_URL>/reset-password` to the redirect URLs. If you also develop against this
+   `<APP_URL>`, `<APP_URL>/reset-password` and `<APP_URL>/accept-invite` to the redirect URLs. If you also develop against this
    project, keep `http://localhost:5173` and `http://localhost:5173/reset-password` in that list.
 
 Later, Render deploys `main` once CI passes. Free plan limits: the service sleeps after 15 idle

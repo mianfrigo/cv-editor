@@ -12,7 +12,7 @@ export async function setAdmin(
   );
   const userId = rows[0]?.id;
   if (!userId) return "unknown email";
-  // Anyone can sign up with an address they do not own; only its owner can confirm it.
+  // An address is proven only once confirmed, as accepting an invitation does.
   if (!rows[0]?.confirmed) return "email not confirmed";
   try {
     await db

@@ -15,6 +15,12 @@ const router = createBrowserRouter([
     }),
   },
   {
+    path: "/accept-invite",
+    lazy: async () => ({
+      Component: (await import("../pages/AcceptInvite/AcceptInvite.tsx")).AcceptInvite,
+    }),
+  },
+  {
     element: <ProtectedRoute />,
     children: [
       {

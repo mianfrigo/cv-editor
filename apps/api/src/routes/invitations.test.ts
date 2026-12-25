@@ -235,3 +235,64 @@ describe.skipIf(!hasDb)("invitations", () => {
     expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
   });
 });
+
+describe.skipIf(!hasDb)("setup", () => {
+  const details = {
+    firstName: "  Ada ",
+    lastName: "King",
+    headline: "Engineer",
+    phone: "",
+    country: "Germany",
+    state: "",
+    city: " Munich ",
+  };
+  async function invited() {
+    const as = await signUp();
+    await db.execute(sql`insert into profiles (user_id, setup_pending) values (${as.id}, true)`);
+    return as;
+  }
+  const finish = (as: User, body: unknown) =>
+    as("/api/me/setup", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const me = async (as: User) => json<Record<string, unknown>>(await as("/api/me"));
+
+  test("an invitee is told setup is pending", async () => {
+    expect(await me(await invited())).toMatchObject({ setupPending: true });
+  });
+
+  test("blank names are refused and setup stays pending", async () => {
+    const as = await invited();
+    expect((await finish(as, { ...details, firstName: "  " })).status).toBe(400);
+    expect((await finish(as, { ...details, lastName: "\u0000" })).status).toBe(400);
+    expect(await me(as)).toMatchObject({ setupPending: true, firstName: "" });
+  });
+
+  test("finishing saves the details and makes the account active", async () => {
+    const as = await invited();
+    const res = await finish(as, details);
+    expect(res.status).toBe(200);
+    const saved = { ...details, firstName: "Ada", city: "Munich", setupPending: false };
+    expect(await json(res)).toMatchObject(saved);
+    const admin = await signUp();
+    await admin("/api/me");
+    await db.execute(sql`update profiles set role = 'user' where role = 'admin'`);
+    await db.execute(sql`update profiles set role = 'admin' where user_id = ${admin.id}`);
+    const list = await json<Row[]>(await admin("/api/admin/users"));
+    expect(list.find((r) => r.id === as.id)).toMatchObject({ status: "active" });
+  });
+
+  test("setup cannot set the role", async () => {
+    const as = await invited();
+    expect((await finish(as, { ...details, role: "admin" })).status).toBe(400);
+    expect(await me(as)).toMatchObject({ role: "user", setupPending: true });
+  });
+
+  test("a suspended invitee cannot finish", async () => {
+    const as = await invited();
+    await db.execute(sql`update profiles set suspended_at = now() where user_id = ${as.id}`);
+    expect((await finish(as, details)).status).toBe(403);
+  });
+});
