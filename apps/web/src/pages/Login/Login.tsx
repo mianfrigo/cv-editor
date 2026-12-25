@@ -44,6 +44,8 @@ export function Login() {
         // The API reads the two names; the account menu falls back to `name`.
         options: {
           data: { name: `${first} ${last}`.trim(), first_name: first, last_name: last },
+          // The confirmation link comes back to the address they signed up on, if Supabase lists it.
+          emailRedirectTo: location.origin,
         },
       });
       if (error) setError(error.message);

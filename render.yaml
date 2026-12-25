@@ -1,4 +1,4 @@
-# Render Blueprint. Steps and notes: docs/ARCHITECTURE.md, "Deploying to Render".
+# Render Blueprint. Steps and notes: README.md, "Render (free plan)".
 services:
   - type: web
     name: cv-editor
