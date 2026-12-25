@@ -1,0 +1,27 @@
+# Render Blueprint. Steps and notes: docs/ARCHITECTURE.md, "Deploying to Render".
+services:
+  - type: web
+    name: cv-editor
+    runtime: docker
+    plan: free
+    # Pick the one closest to the Supabase project before the first deploy; it cannot change later.
+    region: oregon
+    healthCheckPath: /health
+    # Deploy main only once CI has passed.
+    autoDeployTrigger: checksPass
+    # sync: false means Render asks for the value; none of them belongs in this file.
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false

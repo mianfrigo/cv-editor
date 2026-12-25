@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+.git
+.github
+.turbo
+coverage
+docs
+design-demos
+.superpowers
+*.log
+# Never in the image: local settings, and the host's secret files, which it copies next to the code.
+**/.env
+**/.env.*
+**/*.crt
+**/*.pem
