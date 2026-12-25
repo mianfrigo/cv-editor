@@ -25,3 +25,18 @@ test("limits each user separately and frees up when the window passes", async ()
   expect((await get("a")).status).toBe(200);
   vi.useRealTimers();
 });
+
+test("a shared key caps all users together", async () => {
+  const app = new Hono<AuthEnv>()
+    .use(async (c, next) => {
+      c.set("userId", c.req.header("x-user") ?? "a");
+      await next();
+    })
+    .use(rateLimit(2, 60_000, () => "all"))
+    .get("/", (c) => c.text("ok"));
+  const get = (user: string) => app.request("/", { headers: { "x-user": user } });
+
+  expect((await get("a")).status).toBe(200);
+  expect((await get("b")).status).toBe(200);
+  expect((await get("c")).status).toBe(429);
+});

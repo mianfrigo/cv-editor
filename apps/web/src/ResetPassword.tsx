@@ -1,7 +1,7 @@
 import { Alert, Button, Stack, TextField, Typography } from "@mui/material";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { supabase, useSession } from "./supabase.ts";
+import { recovering, supabase, useSession } from "./supabase.ts";
 import { dotted, Loading, Window } from "./ui.tsx";
 
 /** Where the reset email's link lands. The link signs the user in; this sets the new password. */
@@ -27,6 +27,25 @@ export function ResetPassword() {
   }
 
   if (session === undefined) return <Loading />;
+  // Signed in some other way: whoever is at the browser has not shown they may set a password.
+  if (session && !linkError && !recovering) {
+    return (
+      <Window sx={[{ display: "grid", placeItems: "center", p: 3 }, dotted]}>
+        <Stack spacing={2} sx={{ width: "100%", maxWidth: 340 }}>
+          <Typography variant="h1" component="h1">
+            Change your password
+          </Typography>
+          <Typography color="text.secondary">
+            This page sets a password straight from a reset email. You are signed in, so change it
+            in Account settings.
+          </Typography>
+          <Button component={Link} to="/settings" variant="contained" size="large">
+            Account settings
+          </Button>
+        </Stack>
+      </Window>
+    );
+  }
   const valid = session && !linkError;
   return (
     <Window sx={[{ display: "grid", placeItems: "center", p: 3 }, dotted]}>

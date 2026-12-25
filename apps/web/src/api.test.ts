@@ -1,6 +1,6 @@
 import { starterDoc } from "@cv/schema";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { ApiError, api, clearOnUserChange } from "./api.ts";
+import { ApiError, api, clearOnUserChange, signOutHere } from "./api.ts";
 
 const signOut = vi.hoisted(() => vi.fn(async () => ({ error: null })));
 type Listener = (event: string, session: { user: { id: string } } | null) => void;
@@ -79,4 +79,19 @@ test("cached data is dropped when the signed-in account goes or changes", () => 
   expect(clear).toHaveBeenCalledTimes(1);
   emit("SIGNED_IN", { user: { id: "c" } });
   expect(clear).toHaveBeenCalledTimes(2);
+});
+
+describe("signing out", () => {
+  beforeEach(() => signOut.mockClear());
+
+  test("revokes every session when the server answers", async () => {
+    await signOutHere();
+    expect(signOut.mock.calls).toEqual([[]]);
+  });
+
+  test("still removes this browser's session when the server does not", async () => {
+    signOut.mockResolvedValueOnce({ error: new Error("offline") } as never);
+    await signOutHere();
+    expect(signOut.mock.calls).toEqual([[], [{ scope: "local" }]]);
+  });
 });

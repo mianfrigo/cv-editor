@@ -14,8 +14,8 @@ import {
 import type { SxProps, Theme } from "@mui/material/styles";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { useMe } from "./api.ts";
-import { supabase, useSession } from "./supabase.ts";
+import { signOutHere, useMe } from "./api.ts";
+import { useSession } from "./supabase.ts";
 import { tokens } from "./theme.ts";
 
 /** A paper size at 96 dpi. */
@@ -154,7 +154,7 @@ export function UserMenu() {
         <MenuItem
           onClick={() => {
             setAnchor(null);
-            supabase.auth.signOut().then(() => navigate("/login"));
+            signOutHere().then(() => navigate("/login"));
           }}
         >
           Sign out

@@ -12,6 +12,13 @@ export const supabase = createClient(url, key, {
   auth: { detectSessionInUrl: acceptsUrlSession },
 });
 
+/** True once a password reset link has signed this page in. */
+export let recovering = false;
+// Subscribed as the client is made, so the event cannot be missed.
+supabase.auth.onAuthStateChange((event) => {
+  if (event === "PASSWORD_RECOVERY") recovering = true;
+});
+
 /** The signed-in session: undefined while it loads, null when signed out. */
 export function useSession() {
   const [session, setSession] = useState<Session | null>();
