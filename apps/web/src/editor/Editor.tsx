@@ -1,5 +1,12 @@
 import { getTemplate, renderParts } from "@cv/render";
-import { type CvDoc, diffPatch, LANGUAGES, PAGE_SIZES, type Section } from "@cv/schema";
+import {
+  type CvDoc,
+  diffPatch,
+  LANGUAGES,
+  MAX_SECTIONS,
+  PAGE_SIZES,
+  type Section,
+} from "@cv/schema";
 import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
 import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
 import HistoryIcon from "@mui/icons-material/History";
@@ -214,7 +221,10 @@ function LoadedEditor({ cv }: { cv: Cv }) {
       (side ? d.layout.side : d.layout.main);
     col.splice(after ? col.indexOf(after) + 1 : col.length, 0, key);
   };
+  /** At the schema limit one more section would stop the CV from saving. */
+  const full = () => Object.keys(current.current.doc.sections).length >= MAX_SECTIONS;
   const addSection = ({ type, label, side }: Preset) => {
+    if (full()) return;
     const key = `${type}-${newId()}`;
     edit((d) => {
       d.sections[key] = type === "text" ? { type, label, html: "" } : { type, label, items: [] };
@@ -232,6 +242,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
       moveSection(d.layout, key, dir);
     });
   const duplicateSection = (from: string) => {
+    if (full()) return;
     const key = `copy-${newId()}`;
     edit((d) => {
       const src = d.sections[from];
