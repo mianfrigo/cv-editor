@@ -14,6 +14,7 @@ const actions = [
   () => accounts.ban(ID, true),
   () => accounts.remove(ID),
   () => accounts.sendReset("a@example.com"),
+  () => accounts.invite("a@example.com"),
 ];
 
 beforeEach(() => {
@@ -51,4 +52,18 @@ test("a trailing slash in APP_URL does not double up in the reset link", async (
   expect(new URL(sent[0] ?? "").searchParams.get("redirect_to")).toBe(
     "http://localhost:5173/reset-password",
   );
+});
+
+test("an invitation links to the accept page", async () => {
+  vi.stubEnv("APP_URL", "http://localhost:5173/");
+  answer(200, { id: ID });
+  expect(await accounts.invite("a@example.com")).toBe(ID);
+  expect(new URL(sent[0] ?? "").searchParams.get("redirect_to")).toBe(
+    "http://localhost:5173/accept-invite",
+  );
+});
+
+test("an address that already has an account is not an error", async () => {
+  answer(422, { error_code: "email_exists", msg: "already registered" });
+  expect(await accounts.invite("a@example.com")).toBeNull();
 });

@@ -29,30 +29,39 @@ import { Navigate } from "react-router";
 import { Loading } from "../../components/common/Loading/Loading.tsx";
 import { TopBar } from "../../components/layout/TopBar/TopBar.tsx";
 import { Window } from "../../components/layout/Window/Window.tsx";
+import { InviteDialog } from "../../features/admin/components/InviteDialog.tsx";
+import {
+  type Action,
+  actionsFor,
+  type Filter,
+  inFilter,
+  isInvitation,
+  problem,
+} from "../../features/admin/utils/accounts.ts";
 import { useMe } from "../../hooks/useMe.ts";
-import { ApiError, api } from "../../services/api.ts";
+import { api } from "../../services/api.ts";
 import { dotted, tokens } from "../../styles/theme.ts";
 import type { Account } from "../../types/api.types.ts";
 
-type Action = "suspend" | "restore" | "reset-password" | "delete";
-
 const nameOf = (u: Account) => `${u.firstName} ${u.lastName}`.trim() || u.email;
-const joined = (iso: string | null) =>
+const day = (iso: string | null) =>
   iso &&
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
+const LABEL: Record<Action, string> = {
+  "resend-invitation": "Resend",
+  suspend: "Suspend",
+  restore: "Restore",
+  "reset-password": "Reset password",
+  delete: "Delete",
+};
+
 const DONE: Record<Action, (u: Account) => string> = {
+  "resend-invitation": (u) => `A new invitation was sent to ${u.email}.`,
   suspend: (u) => `${nameOf(u)} is suspended. Their CVs are kept.`,
   restore: (u) => `${nameOf(u)} can sign in again.`,
   "reset-password": (u) => `Password reset email sent to ${u.email}.`,
   delete: (u) => `${nameOf(u)} was deleted.`,
-};
-
-const problem = (e: Error) => {
-  if (e instanceof ApiError && e.status === 429)
-    return "Too many reset emails. Try again in a few minutes.";
-  // 502 carries what Supabase said.
-  return e instanceof ApiError && e.status === 502 ? e.code : e.message;
 };
 
 export function Admin() {
@@ -66,7 +75,8 @@ function Users() {
   const queryClient = useQueryClient();
   const users = useQuery({ queryKey: ["users"], queryFn: api.users });
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<"all" | "active" | "suspended">("all");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [inviting, setInviting] = useState(false);
   const [ask, setAsk] = useState<{ user: Account; action: "suspend" | "delete" }>();
   const [typed, setTyped] = useState("");
   const [notice, setNotice] = useState("");
@@ -80,7 +90,7 @@ function Users() {
 
   const shown = (users.data ?? []).filter(
     (u) =>
-      (filter === "all" || u.suspended === (filter === "suspended")) &&
+      inFilter(u, filter) &&
       `${u.firstName} ${u.lastName} ${u.email}`.toLowerCase().includes(search.toLowerCase()),
   );
   const error = act.error ?? users.error;
@@ -116,6 +126,9 @@ function Users() {
                 },
               }}
             />
+            <Button variant="contained" onClick={() => setInviting(true)}>
+              Invite user
+            </Button>
           </Box>
           <ToggleButtonGroup
             exclusive
@@ -127,6 +140,7 @@ function Users() {
           >
             <ToggleButton value="all">All</ToggleButton>
             <ToggleButton value="active">Active</ToggleButton>
+            <ToggleButton value="invited">Invited</ToggleButton>
             <ToggleButton value="suspended">Suspended</ToggleButton>
           </ToggleButtonGroup>
           {error && (
@@ -203,7 +217,9 @@ function Users() {
                       <TableCell>
                         <Status user={u} />
                       </TableCell>
-                      <TableCell sx={{ whiteSpace: "nowrap" }}>{joined(u.joinedAt)}</TableCell>
+                      <TableCell sx={{ whiteSpace: "nowrap" }}>
+                        {isInvitation(u) ? `Invited ${day(u.invitedAt)}` : day(u.joinedAt)}
+                      </TableCell>
                       <TableCell align="right">
                         {u.cvCount}
                         <Box
@@ -223,37 +239,26 @@ function Users() {
                           </Typography>
                         ) : (
                           <Box sx={actions}>
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              disabled={act.isPending}
-                              onClick={() =>
-                                u.suspended
-                                  ? act.mutate({ user: u, action: "restore" })
-                                  : setAsk({ user: u, action: "suspend" })
-                              }
-                            >
-                              {u.suspended ? "Restore" : "Suspend"}
-                            </Button>
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              disabled={act.isPending}
-                              onClick={() => act.mutate({ user: u, action: "reset-password" })}
-                            >
-                              Reset password
-                            </Button>
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              color="error"
-                              // The theme paints outlined buttons in ink.
-                              sx={{ color: "error.main" }}
-                              disabled={act.isPending}
-                              onClick={() => setAsk({ user: u, action: "delete" })}
-                            >
-                              Delete
-                            </Button>
+                            {actionsFor(u).map((action) => (
+                              <Button
+                                key={action}
+                                size="small"
+                                variant="outlined"
+                                // The theme paints outlined buttons in ink.
+                                {...(action === "delete" && {
+                                  color: "error",
+                                  sx: { color: "error.main" },
+                                })}
+                                disabled={act.isPending}
+                                onClick={() =>
+                                  action === "suspend" || action === "delete"
+                                    ? setAsk({ user: u, action })
+                                    : act.mutate({ user: u, action })
+                                }
+                              >
+                                {LABEL[action]}
+                              </Button>
+                            ))}
                           </Box>
                         )}
                       </TableCell>
@@ -315,6 +320,16 @@ function Users() {
           </Box>
         )}
       </Dialog>
+      {inviting && (
+        <InviteDialog
+          onClose={() => setInviting(false)}
+          onSent={(email) => {
+            setInviting(false);
+            act.reset();
+            setNotice(`Invitation sent to ${email}.`);
+          }}
+        />
+      )}
       <Snackbar
         open={!!notice}
         autoHideDuration={4000}
@@ -334,12 +349,16 @@ const actions = {
   "@media (max-width: 700px)": { justifyContent: "flex-start" },
 };
 
+const CHIP: Record<Account["status"], [label: string, color: string, bg: string]> = {
+  invited: ["Invited", "primary.dark", tokens.tint],
+  expired: ["Expired", "#8a1c1c", "#fde8e8"],
+  "setting-up": ["Setting up", "primary.dark", tokens.tint],
+  active: ["Active", "#0b7a54", "#e3f5ee"],
+  suspended: ["Suspended", "#8a5300", "#fdf1d8"],
+};
+
 function Status({ user }: { user: Account }) {
   const [label, color, bg] =
-    user.role === "admin"
-      ? ["Admin", "primary.dark", tokens.tint]
-      : user.suspended
-        ? ["Suspended", "#8a5300", "#fdf1d8"]
-        : ["Active", "#0b7a54", "#e3f5ee"];
+    user.role === "admin" ? ["Admin", "primary.dark", tokens.tint] : CHIP[user.status];
   return <Chip size="small" label={label} sx={{ color, bgcolor: bg }} />;
 }

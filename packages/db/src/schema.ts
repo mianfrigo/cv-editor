@@ -1,6 +1,7 @@
 import type { CvDoc } from "@cv/schema";
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   index,
   jsonb,
@@ -62,6 +63,8 @@ export const profiles = pgTable(
     state: text("state").notNull().default(""),
     city: text("city").notNull().default(""),
     photo: text("photo"),
+    // True from the invitation until the person finishes the setup form.
+    setupPending: boolean("setup_pending").notNull().default(false),
   },
   (t) => [
     check("profiles_role", sql`${t.role} in ('user', 'admin')`),
