@@ -52,8 +52,12 @@ export const api = {
   updateMe: (patch: ProfilePatch) =>
     call<Me>("/api/me", { method: "PATCH", body: JSON.stringify(patch) }),
   users: () => call<Account[]>("/api/admin/users"),
-  userAction: (id: string, action: "suspend" | "restore" | "reset-password") =>
-    call<void>(`/api/admin/users/${id}/${action}`, { method: "POST" }),
+  invite: (email: string) =>
+    call<void>("/api/admin/invitations", { method: "POST", body: JSON.stringify({ email }) }),
+  userAction: (
+    id: string,
+    action: "resend-invitation" | "suspend" | "restore" | "reset-password",
+  ) => call<void>(`/api/admin/users/${id}/${action}`, { method: "POST" }),
   deleteUser: (id: string) => call<void>(`/api/admin/users/${id}`, { method: "DELETE" }),
   list: () => call<Cv[]>("/api/cvs"),
   create: (title: string) =>

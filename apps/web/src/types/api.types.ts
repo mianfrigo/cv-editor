@@ -13,4 +13,8 @@ export type Account = {
   suspended: boolean;
   joinedAt: string | null;
   cvCount: number;
+  status: "invited" | "expired" | "setting-up" | "active" | "suspended";
+  invitedAt: string | null;
+  /** True until they finish the setup form. */
+  setupPending: boolean;
 };

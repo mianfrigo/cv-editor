@@ -15,6 +15,7 @@ await db.$client.query(`
   CREATE TABLE IF NOT EXISTS auth.users (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email text UNIQUE);
   ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS created_at timestamptz DEFAULT now();
   ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS email_confirmed_at timestamptz DEFAULT now();
+  ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS invited_at timestamptz;
   -- As Supabase does, so a migration that forgets to revoke shows up in the tests.
   ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated;
 `);
