@@ -25,7 +25,8 @@ Supabase setup (once):
 1. Create a project. Copy the project URL and the publishable key (Project settings > API) and the
    Postgres connection string (Connect) into `.env`.
 2. Authentication > Sign In / Providers > Email: leave "Confirm email" on, or turn it off while
-   developing. Under Authentication > URL Configuration, set the site URL to `http://localhost:5173`.
+   developing. Under Authentication > URL Configuration, set the site URL to `http://localhost:5173` and
+   add the same address to Redirect URLs.
 3. Under Project settings > JWT Keys, use the default asymmetric signing keys. The API verifies
    tokens against the project's published keys; legacy shared-secret (HS256) projects are not supported.
 4. Sign up in the app. `pnpm db:seed` then adds a sample CV to that account (`SEED_EMAIL` in `.env`).
@@ -123,7 +124,8 @@ project.
 4. On the service, add a **Secret File** named `prod-ca-2021.crt` (Supabase: Database settings > SSL),
    then deploy again.
 5. In Supabase, under Authentication > URL Configuration, set the Site URL to `APP_URL` and add
-   `<APP_URL>/reset-password` to the redirect URLs.
+   `<APP_URL>` and `<APP_URL>/reset-password` to the redirect URLs. If you also develop against this
+   project, keep `http://localhost:5173` and `http://localhost:5173/reset-password` in that list.
 
 Later, Render deploys `main` once CI passes. Free plan limits: the service sleeps after 15 idle
 minutes and takes about a minute to wake, its memory-held rate limits reset when it does, and Render
