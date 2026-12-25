@@ -16,10 +16,12 @@ test("an oversized body is refused before any route reads it", async () => {
   expect(res.status).toBe(413);
 });
 
-test("no response can be framed", async () => {
+test("no response can be framed or run an inline script", async () => {
   const { headers } = await app.request("/health");
   expect(headers.get("x-frame-options")).toBe("DENY");
-  expect(headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+  const policy = headers.get("content-security-policy");
+  expect(policy).toContain("frame-ancestors 'none'");
+  expect(policy).toContain("script-src 'self';");
 });
 
 describe.skipIf(!hasDb)("per account", () => {

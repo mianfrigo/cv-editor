@@ -3,12 +3,17 @@ import { pathToFileURL } from "node:url";
 import { db, profiles } from "@cv/db";
 import { sql } from "drizzle-orm";
 
-export async function setAdmin(email: string): Promise<"ok" | "unknown email" | "another admin"> {
-  const { rows } = await db.execute<{ id: string }>(
-    sql`select id from auth.users where lower(email) = lower(${email})`,
+export async function setAdmin(
+  email: string,
+): Promise<"ok" | "unknown email" | "email not confirmed" | "another admin"> {
+  const { rows } = await db.execute<{ id: string; confirmed: boolean }>(
+    sql`select id, email_confirmed_at is not null as confirmed
+        from auth.users where lower(email) = lower(${email})`,
   );
   const userId = rows[0]?.id;
   if (!userId) return "unknown email";
+  // Anyone can sign up with an address they do not own; only its owner can confirm it.
+  if (!rows[0]?.confirmed) return "email not confirmed";
   try {
     await db
       .insert(profiles)

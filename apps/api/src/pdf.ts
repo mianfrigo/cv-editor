@@ -7,6 +7,20 @@ const MAX_QUEUED = 10;
 const TIMEOUT_MS = 30_000;
 const FONT_HOSTS = new Set(["fonts.googleapis.com", "fonts.gstatic.com"]);
 
+// What Chromium needs from the environment. The rest, the API's keys included, stays here.
+const BROWSER_ENV = new Set(
+  (
+    "PATH HOME TMPDIR TEMP TMP LANG LC_ALL FONTCONFIG_FILE FONTCONFIG_PATH " +
+    "XDG_CACHE_HOME XDG_CONFIG_HOME SYSTEMROOT WINDIR LOCALAPPDATA USERPROFILE"
+  ).split(" "),
+);
+const browserEnv = () =>
+  Object.fromEntries(
+    Object.entries(process.env).flatMap(([name, value]) =>
+      value !== undefined && BROWSER_ENV.has(name.toUpperCase()) ? [[name, value]] : [],
+    ),
+  );
+
 /** Too many exports are running or waiting; try again shortly. */
 export class PdfBusyError extends Error {}
 
@@ -16,7 +30,13 @@ const waiting: (() => void)[] = [];
 
 function getBrowser() {
   browser ??= import("playwright")
-    .then((p) => p.chromium.launch())
+    .then((p) =>
+      p.chromium.launch({
+        // The page is built from user content. Linux needs user namespaces and a non-root user.
+        chromiumSandbox: process.env.PDF_SANDBOX !== "off",
+        env: browserEnv(),
+      }),
+    )
     .then((b) => {
       b.on("disconnected", () => {
         browser = undefined;

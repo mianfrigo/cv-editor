@@ -158,7 +158,7 @@ export const cvRoutes = new Hono<AuthEnv>()
       await snapshot(tx, row, "restore");
       const [u] = await tx
         .update(cvs)
-        .set({ doc: version.doc, updatedAt: new Date() })
+        .set({ doc: sanitizeDoc(version.doc), updatedAt: new Date() })
         .where(eq(cvs.id, row.id))
         .returning();
       return u as Row;
