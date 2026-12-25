@@ -1,6 +1,7 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { defineHandler } from "hono/handler";
 import { logger } from "hono/logger";
 import { adminRoutes } from "./routes/admin.ts";
 import { aiRoutes } from "./routes/ai.ts";
@@ -23,7 +24,10 @@ app.use(async (c, next) => {
 // Above the largest CV the schema accepts, and checked before a body is read into memory.
 app.use("/api/*", bodyLimit({ maxSize: 2_000_000 }));
 
-app.get("/health", (c) => c.json({ ok: true }));
+app.get(
+  "/health",
+  defineHandler((c) => c.json({ ok: true })),
+);
 app.route("/api/cvs", cvRoutes);
 app.route("/api/ai", aiRoutes);
 app.route("/api/me", meRoutes);

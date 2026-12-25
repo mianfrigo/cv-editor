@@ -283,6 +283,7 @@ describe.skipIf(!hasDb)("own details", () => {
     const patch = (body: unknown) =>
       as("/api/me", {
         method: "PATCH",
+        headers: { "Content-Type": "application/json" },
         body: typeof body === "string" ? body : JSON.stringify(body),
       });
     const me = async () => json<Record<string, unknown>>(await as("/api/me"));
@@ -311,7 +312,7 @@ describe.skipIf(!hasDb)("own details", () => {
   });
 
   test("role, suspension and bad values are refused and change nothing", async () => {
-    const { patch, me } = await signIn();
+    const { as, patch, me } = await signIn();
     const before = await me();
     for (const body of [
       { role: "admin" },
@@ -325,6 +326,12 @@ describe.skipIf(!hasDb)("own details", () => {
     ]) {
       expect((await patch(body)).status).toBe(400);
     }
+    // Sent without saying it is JSON, so it would not be read: refused, not reported as saved.
+    const untyped = await as("/api/me", {
+      method: "PATCH",
+      body: JSON.stringify({ city: "Rome" }),
+    });
+    expect(untyped.status).toBe(400);
     expect(await me()).toEqual(before);
   });
 
@@ -348,7 +355,11 @@ describe.skipIf(!hasDb)("a new CV", () => {
     const email = `${randomUUID()}@example.com`;
     const as = await signUp(email, { email });
     const create = async (details: unknown) => {
-      await as("/api/me", { method: "PATCH", body: JSON.stringify(details) });
+      await as("/api/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(details),
+      });
       const cv = await json<CvJson>(await as("/api/cvs", { method: "POST", body: "{}" }));
       return cv.doc.sections.profile;
     };
