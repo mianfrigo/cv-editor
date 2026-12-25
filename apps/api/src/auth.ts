@@ -21,6 +21,7 @@ export async function verifyToken(token: string) {
     const { payload } = await jwtVerify(token, getKeys(), {
       issuer: `${process.env.SUPABASE_URL}/auth/v1`,
       audience: "authenticated",
+      requiredClaims: ["exp"],
       // Asymmetric keys only, so a token cannot be forged with the public key as an HMAC secret.
       algorithms: ["ES256", "RS256", "EdDSA"],
     });

@@ -126,7 +126,19 @@ function Users() {
             <ToggleButton value="suspended">Suspended</ToggleButton>
           </ToggleButtonGroup>
           {error && (
-            <Alert severity="error" sx={{ mb: 1.5 }}>
+            <Alert
+              severity="error"
+              sx={{ mb: 1.5 }}
+              // The row already reads suspended here, and offers only Restore.
+              action={
+                act.error &&
+                act.variables?.action === "suspend" && (
+                  <Button color="inherit" size="small" onClick={() => act.mutate(act.variables)}>
+                    Try again
+                  </Button>
+                )
+              }
+            >
               {problem(error)}
             </Alert>
           )}

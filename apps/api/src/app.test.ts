@@ -138,6 +138,47 @@ describe.skipIf(!hasDb)("cvs", () => {
   });
 });
 
+describe.skipIf(!hasDb)("database", () => {
+  test("no public table is open to Supabase's data API", async () => {
+    const { rows } = await db.execute<{ name: string; rls: boolean; granted: boolean }>(sql`
+      select c.relname as name, c.relrowsecurity as rls,
+        has_table_privilege('anon', c.oid, 'select,insert,update,delete,truncate') or
+        has_table_privilege('authenticated', c.oid, 'select,insert,update,delete,truncate')
+          as granted
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind in ('r', 'p')`);
+    expect(rows.length).toBeGreaterThanOrEqual(3);
+    expect(rows.filter((t) => !t.rls || t.granted)).toEqual([]);
+  });
+
+  test("a token that never expires is refused", async () => {
+    const id = randomUUID();
+    await db.execute(
+      sql`insert into auth.users (id, email) values (${id}, ${`${id}@example.com`})`,
+    );
+    const jwt = await new SignJWT({ role: "authenticated" })
+      .setProtectedHeader({ alg: "ES256", kid: "test" })
+      .setSubject(id)
+      .setIssuer(`${SUPABASE_URL}/auth/v1`)
+      .setAudience("authenticated")
+      .sign(privateKey);
+    const res = await app.request("/api/me", { headers: { authorization: `Bearer ${jwt}` } });
+    expect(res.status).toBe(401);
+  });
+
+  test("restoring a version sanitises it again", async () => {
+    const as = await signUp(`r${randomUUID()}@example.com`);
+    const { id } = await json<CvJson>(await as("/api/cvs", { method: "POST" }));
+    const { rows } = await db.execute<{ id: string }>(sql`
+      insert into cv_versions (cv_id, reason, doc)
+      select id, 'autosave',
+        jsonb_set(doc, '{sections,summary,html}', '"<p>ok</p><script>x()</script>"')
+      from cvs where cvs.id = ${id} returning id`);
+    const res = await as(`/api/cvs/${id}/versions/${rows[0]?.id}/restore`, { method: "POST" });
+    expect((await json<CvJson>(res)).doc.sections.summary?.html).toBe("<p>ok</p>");
+  });
+});
+
 describe.skipIf(!hasDb)("profiles table", () => {
   test("the database allows only one admin, and no other role", async () => {
     const [a, b] = [randomUUID(), randomUUID()];

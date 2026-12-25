@@ -88,7 +88,8 @@ There are two roles, `user` and `admin`, with one admin at most. The admin gets 
 2. In Supabase, add `<APP_URL>/reset-password` under Authentication > URL Configuration > Redirect
    URLs, and configure **custom SMTP**: the built-in email service only delivers to members of your
    project's team, 2 messages an hour.
-3. `pnpm db:migrate`, then sign up in the app and run `pnpm admin:set <your email>`.
+3. `pnpm db:migrate`, then sign up in the app, confirm the email and run `pnpm admin:set <your email>`.
+   On a local database set up earlier, run `pnpm db:local-shim` once more first.
 4. In Supabase, turn on **require current password when updating** in the Authentication password
    settings (the reset email flow is not affected). Also set a spend limit on the Anthropic workspace.
 

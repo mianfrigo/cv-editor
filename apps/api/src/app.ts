@@ -12,10 +12,12 @@ export const app = new Hono();
 if (process.env.NODE_ENV !== "test") app.use(logger());
 
 // Nothing may frame the app, so a click cannot be lured onto a button such as the admin's Restore.
+// Only the app's own script files run, so markup that slips past the sanitiser cannot.
+const CSP = "script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 app.use(async (c, next) => {
   await next();
   c.header("X-Frame-Options", "DENY");
-  c.header("Content-Security-Policy", "frame-ancestors 'none'");
+  c.header("Content-Security-Policy", CSP);
 });
 
 // Above the largest CV the schema accepts, and checked before a body is read into memory.

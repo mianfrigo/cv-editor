@@ -148,6 +148,12 @@ describe.skipIf(!hasDb)("admin", () => {
     expect(byId.get(admin.id)?.role).toBe("admin");
   });
 
+  test("admin:set refuses an account that has not confirmed its email", async () => {
+    const pending = await signUp();
+    await db.execute(sql`update auth.users set email_confirmed_at = null where id = ${pending.id}`);
+    expect(await setAdmin(pending.email)).toBe("email not confirmed");
+  });
+
   test("admin:set makes one admin, never a second", async () => {
     const role = async (id: string) =>
       (await db.execute(sql`select role from profiles where user_id = ${id}`)).rows[0]?.role;
