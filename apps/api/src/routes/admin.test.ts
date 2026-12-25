@@ -4,9 +4,9 @@ import { fileURLToPath } from "node:url";
 import { db } from "@cv/db";
 import { sql } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { AccountsError, accounts } from "./accounts.ts";
-import { setAdmin } from "./set-admin.ts";
-import { app, hasDb, json, signUp, token } from "./testing.ts";
+import { setAdmin } from "../scripts/set-admin.ts";
+import { AccountsError, accounts } from "../services/accounts.ts";
+import { app, hasDb, json, signUp, token } from "../test/testing.ts";
 
 type User = Awaited<ReturnType<typeof signUp>>;
 type Row = {
@@ -173,9 +173,13 @@ describe.skipIf(!hasDb)("admin", () => {
   test("seeding a local database sets up its admin, and follows a corrected email", async () => {
     const id = randomUUID();
     const seed = (email: string) =>
-      execFileSync(process.execPath, [fileURLToPath(new URL("./seed.ts", import.meta.url))], {
-        env: { ...process.env, SEED_EMAIL: email, SEED_USER_ID: id },
-      });
+      execFileSync(
+        process.execPath,
+        [fileURLToPath(new URL("../scripts/seed.ts", import.meta.url))],
+        {
+          env: { ...process.env, SEED_EMAIL: email, SEED_USER_ID: id },
+        },
+      );
     const account = async () =>
       (
         await db.execute(sql`

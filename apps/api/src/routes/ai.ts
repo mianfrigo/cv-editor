@@ -3,8 +3,8 @@ import { AI_TASKS, type AiTask, LANGUAGES } from "@cv/schema";
 import { Hono } from "hono";
 import { streamText } from "hono/streaming";
 import { z } from "zod";
-import { type AuthEnv, requireUser } from "./auth.ts";
-import { rateLimit } from "./ratelimit.ts";
+import { type AuthEnv, requireUser } from "../middleware/auth.ts";
+import { rateLimit } from "../middleware/ratelimit.ts";
 
 // Claude Opus 5.6 needs the organisation's 30-day data retention setting.
 // Under zero data retention use "claude-opus-5-5".

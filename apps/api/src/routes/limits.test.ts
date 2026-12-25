@@ -3,11 +3,11 @@ import { db } from "@cv/db";
 import { starterDoc } from "@cv/schema";
 import { sql } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
-import { htmlToPdf } from "./pdf.ts";
-import { app, hasDb, json, signUp } from "./testing.ts";
+import { htmlToPdf } from "../services/pdf.ts";
+import { app, hasDb, json, signUp } from "../test/testing.ts";
 
-vi.mock("./pdf.ts", async (original) => ({
-  ...(await original<typeof import("./pdf.ts")>()),
+vi.mock("../services/pdf.ts", async (original) => ({
+  ...(await original<typeof import("../services/pdf.ts")>()),
   htmlToPdf: vi.fn(),
 }));
 

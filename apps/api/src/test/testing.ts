@@ -16,7 +16,7 @@ process.env.SUPABASE_URL = SUPABASE_URL;
 const jwks = { keys: [{ ...(await exportJWK(publicKey)), kid: "test", alg: "ES256", use: "sig" }] };
 globalThis.fetch = async () => Response.json(jwks);
 
-export const { app } = await import("./app.ts");
+export const { app } = await import("../app.ts");
 
 export const json = <T>(res: Response) => res.json() as Promise<T>;
 

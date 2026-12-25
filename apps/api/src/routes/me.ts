@@ -2,7 +2,7 @@ import { db, profiles } from "@cv/db";
 import { ProfilePatch } from "@cv/schema";
 import { eq } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { type AuthEnv, requireUser } from "./auth.ts";
+import { type AuthEnv, requireUser } from "../middleware/auth.ts";
 
 const dto = (c: Context<AuthEnv>, p: AuthEnv["Variables"]["profile"]) => ({
   email: c.var.email,
