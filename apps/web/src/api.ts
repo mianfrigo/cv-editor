@@ -113,7 +113,7 @@ export async function suggest(
     body: JSON.stringify(body),
     signal,
   });
-  if (res.status === 429) throw new Error("Too many AI requests. Try again in a few minutes.");
+  if (res.status === 429) throw new Error("Too many AI requests. Try again later.");
   if (!res.ok || !res.body) throw await failure(res, `AI request failed: ${res.status}`);
   let text = "";
   for await (const chunk of res.body.pipeThrough(new TextDecoderStream())) {
@@ -121,6 +121,15 @@ export async function suggest(
     onText(text);
   }
   return text;
+}
+
+/**
+ * Signs out. When the server cannot be told, auth-js keeps the session, so drop this browser's
+ * copy anyway: the sign-in screen must not be shown over a session that still works.
+ */
+export async function signOutHere() {
+  const { error } = await supabase.auth.signOut();
+  if (error) await supabase.auth.signOut({ scope: "local" });
 }
 
 /** The signed-in account. */

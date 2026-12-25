@@ -89,6 +89,8 @@ There are two roles, `user` and `admin`, with one admin at most. The admin gets 
    URLs, and configure **custom SMTP**: the built-in email service only delivers to members of your
    project's team, 2 messages an hour.
 3. `pnpm db:migrate`, then sign up in the app and run `pnpm admin:set <your email>`.
+4. In Supabase, turn on **require current password when updating** in the Authentication password
+   settings (the reset email flow is not affected). Also set a spend limit on the Anthropic workspace.
 
 Suspending bans the account in Supabase and marks it in the database, which the API checks on every
 request, so a token already issued stops working at once.

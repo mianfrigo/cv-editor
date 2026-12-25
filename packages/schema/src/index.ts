@@ -5,6 +5,8 @@ export { diffPatch, mergePatch } from "./merge-patch.ts";
 const id = z.string().min(1).max(64);
 
 export const MAX_SECTIONS = 50;
+/** Of the document as JSON. A full CV with a photo is well under this. */
+const MAX_DOC_CHARS = 500_000;
 const short = z.string().max(200);
 const html = z.string().max(20_000);
 
@@ -132,7 +134,8 @@ export const CvDoc = z
   .refine((d) => {
     const keys = [...d.layout.main, ...d.layout.side];
     return new Set(keys).size === keys.length;
-  }, "layout lists a section twice");
+  }, "layout lists a section twice")
+  .refine((d) => JSON.stringify(d).length <= MAX_DOC_CHARS, "the CV is too large");
 
 export const CvPatchable = z.object({
   title: z.string().min(1).max(200),

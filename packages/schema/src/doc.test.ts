@@ -26,6 +26,17 @@ describe("CvDoc layout", () => {
     expect(CvDoc.safeParse(withLayout(["constructor"])).success).toBe(false);
   });
 
+  test("the size of a whole document is capped", () => {
+    const item = { id: "i", title: "", org: "", start: "", end: "", html: "x".repeat(20_000) };
+    const items = Array.from({ length: 30 }, () => item);
+    const doc = {
+      ...starterDoc(),
+      sections: { work: { type: "dated", label: "Work", items } },
+      layout: { main: ["work"], side: [] },
+    };
+    expect(CvDoc.safeParse(doc).success).toBe(false);
+  });
+
   test("the number of sections is capped", () => {
     expect(CvDoc.safeParse(withSections(MAX_SECTIONS)).success).toBe(true);
     expect(CvDoc.safeParse(withSections(MAX_SECTIONS + 1)).success).toBe(false);

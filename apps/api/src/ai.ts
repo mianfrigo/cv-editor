@@ -31,10 +31,15 @@ const Body = z.object({
 
 let client: Anthropic | undefined;
 
-// Each call is billed to the API key, so cap how often one account can make them.
+const DAY = 24 * 60 * 60_000;
+
+// Each call is billed to the API key: cap how often one account can make them, how many it can
+// make in a day, and how many all accounts can, since new accounts cost nothing.
 export const aiRoutes = new Hono<AuthEnv>()
   .use(requireUser)
   .use(rateLimit(20, 10 * 60_000))
+  .use(rateLimit(100, DAY))
+  .use(rateLimit(1000, DAY, () => "all"))
   .post("/suggest", async (c) => {
     const parsed = Body.safeParse(await c.req.json().catch(() => undefined));
     if (!parsed.success) return c.json({ error: "invalid", issues: parsed.error.issues }, 400);

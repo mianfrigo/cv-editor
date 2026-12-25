@@ -1,5 +1,6 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { logger } from "hono/logger";
 import { adminRoutes } from "./admin.ts";
 import { aiRoutes } from "./ai.ts";
@@ -9,6 +10,16 @@ import { meRoutes } from "./me.ts";
 export const app = new Hono();
 
 if (process.env.NODE_ENV !== "test") app.use(logger());
+
+// Nothing may frame the app, so a click cannot be lured onto a button such as the admin's Restore.
+app.use(async (c, next) => {
+  await next();
+  c.header("X-Frame-Options", "DENY");
+  c.header("Content-Security-Policy", "frame-ancestors 'none'");
+});
+
+// Above the largest CV the schema accepts, and checked before a body is read into memory.
+app.use("/api/*", bodyLimit({ maxSize: 2_000_000 }));
 
 app.get("/health", (c) => c.json({ ok: true }));
 app.route("/api/cvs", cvRoutes);

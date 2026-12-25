@@ -30,7 +30,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { api, type Cv } from "./api.ts";
+import { type ApiError, api, type Cv } from "./api.ts";
 import { tokens } from "./theme.ts";
 import { dotted, PageFrame, TopBar, Window } from "./ui.tsx";
 
@@ -128,7 +128,13 @@ export function Dashboard() {
           </Box>
 
           {cvs.error && <Alert severity="error">{cvs.error.message}</Alert>}
-          {create.error && <Alert severity="error">Could not create a CV.</Alert>}
+          {create.error && (
+            <Alert severity="error">
+              {(create.error as ApiError).status === 409
+                ? "You have reached the CV limit. Delete one to create another."
+                : "Could not create a CV."}
+            </Alert>
+          )}
 
           <Box
             sx={{

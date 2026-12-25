@@ -1,15 +1,30 @@
 import { cvs, cvVersions, db } from "@cv/db";
 import { renderCv } from "@cv/render";
 import { CvPatchable, mergePatch, starterDoc } from "@cv/schema";
-import { and, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { type AuthEnv, requireUser } from "./auth.ts";
 import { htmlToPdf, PdfBusyError } from "./pdf.ts";
 import { sanitizeDoc } from "./sanitize.ts";
 
 const SNAPSHOT_EVERY_MS = 10 * 60 * 1000;
+const MAX_CVS = 20;
+const MAX_VERSIONS = 50;
 
 type Row = typeof cvs.$inferSelect;
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Keeps a copy of the document, dropping the oldest copies over the limit. */
+async function snapshot(tx: Tx, row: Row, reason: "autosave" | "restore") {
+  await tx.insert(cvVersions).values({ cvId: row.id, doc: row.doc, reason });
+  const older = tx
+    .select({ id: cvVersions.id })
+    .from(cvVersions)
+    .where(eq(cvVersions.cvId, row.id))
+    .orderBy(desc(cvVersions.createdAt))
+    .offset(MAX_VERSIONS);
+  await tx.delete(cvVersions).where(inArray(cvVersions.id, older));
+}
 const dto = (r: Row) => ({ id: r.id, title: r.title, doc: r.doc, updatedAt: r.updatedAt });
 
 function owned(id: string, userId: string) {
@@ -35,6 +50,9 @@ function ownerOf({ email, profile: p }: AuthEnv["Variables"]) {
   };
 }
 
+// Accounts with an export running. One each, so no account can fill the shared PDF queue.
+const exporting = new Set<string>();
+
 export const cvRoutes = new Hono<AuthEnv>()
   .use(requireUser)
   .use("/:id/*", async (c, next) => {
@@ -55,15 +73,22 @@ export const cvRoutes = new Hono<AuthEnv>()
     const body = (await c.req.json().catch(() => ({}))) as { title?: unknown };
     const title =
       typeof body.title === "string" && body.title.trim() ? body.title.trim() : "Untitled CV";
-    const [row] = await db
-      .insert(cvs)
-      .values({
-        userId: c.var.userId,
-        title: title.slice(0, 200),
-        doc: starterDoc(ownerOf(c.var)),
-      })
-      .returning();
-    return c.json(dto(row as Row), 201);
+    const row = await db.transaction(async (tx) => {
+      // Simultaneous requests from one account take turns, so they cannot all pass the count.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${c.var.userId}))`);
+      const [owns] = await tx.select({ n: count() }).from(cvs).where(eq(cvs.userId, c.var.userId));
+      if ((owns?.n ?? 0) >= MAX_CVS) return undefined;
+      const [made] = await tx
+        .insert(cvs)
+        .values({
+          userId: c.var.userId,
+          title: title.slice(0, 200),
+          doc: starterDoc(ownerOf(c.var)),
+        })
+        .returning();
+      return made as Row;
+    });
+    return row ? c.json(dto(row), 201) : c.json({ error: "limit" }, 409);
   })
 
   .get("/:id", async (c) => {
@@ -92,7 +117,7 @@ export const cvRoutes = new Hono<AuthEnv>()
         .orderBy(desc(cvVersions.createdAt))
         .limit(1);
       if (!latest || Date.now() - latest.createdAt.getTime() > SNAPSHOT_EVERY_MS) {
-        await tx.insert(cvVersions).values({ cvId: row.id, doc: row.doc, reason: "autosave" });
+        await snapshot(tx, row, "autosave");
       }
       const [u] = await tx
         .update(cvs)
@@ -130,7 +155,7 @@ export const cvRoutes = new Hono<AuthEnv>()
       .where(and(eq(cvVersions.id, versionId), eq(cvVersions.cvId, row.id)));
     if (!version) return c.json({ error: "not found" }, 404);
     const updated = await db.transaction(async (tx) => {
-      await tx.insert(cvVersions).values({ cvId: row.id, doc: row.doc, reason: "restore" });
+      await snapshot(tx, row, "restore");
       const [u] = await tx
         .update(cvs)
         .set({ doc: version.doc, updatedAt: new Date() })
@@ -145,17 +170,25 @@ export const cvRoutes = new Hono<AuthEnv>()
   .post("/:id/pdf", async (c) => {
     const row = await owned(c.req.param("id"), c.var.userId);
     if (!row) return c.json({ error: "not found" }, 404);
-    const parsed = CvPatchable.safeParse(await c.req.json().catch(() => undefined));
-    if (!parsed.success) return c.json({ error: "invalid", issues: parsed.error.issues }, 400);
-    const html = renderCv(sanitizeDoc(parsed.data.doc), parsed.data.title);
+    const { userId } = c.var;
+    const busy = () => c.json({ error: "busy" }, 503, { "Retry-After": "5" });
+    if (exporting.has(userId)) return busy();
+    exporting.add(userId);
     try {
-      const pdf = await htmlToPdf(html);
-      return c.body(new Uint8Array(pdf), 200, {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="preview.pdf"`,
-      });
-    } catch (e) {
-      if (e instanceof PdfBusyError) return c.json({ error: "busy" }, 503, { "Retry-After": "5" });
-      throw e;
+      const parsed = CvPatchable.safeParse(await c.req.json().catch(() => undefined));
+      if (!parsed.success) return c.json({ error: "invalid", issues: parsed.error.issues }, 400);
+      const html = renderCv(sanitizeDoc(parsed.data.doc), parsed.data.title);
+      try {
+        const pdf = await htmlToPdf(html);
+        return c.body(new Uint8Array(pdf), 200, {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `inline; filename="preview.pdf"`,
+        });
+      } catch (e) {
+        if (e instanceof PdfBusyError) return busy();
+        throw e;
+      }
+    } finally {
+      exporting.delete(userId);
     }
   });
