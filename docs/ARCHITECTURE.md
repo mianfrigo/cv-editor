@@ -149,12 +149,12 @@ type Section =
 
 ### Tables (`@cv/db`)
 
-| Table         | Columns                                                                                                | Notes                                       |
-| ------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
-| `profiles`    | `user_id` → `auth.users`, `role`, `suspended_at`, name, headline, phone, country, state, city, `photo` | One per account, made on its first request. |
-| `auth.users`  | owned by Supabase Auth                                                                                 | Never written by the app.                   |
-| `cvs`         | `id uuid`, `user_id uuid` → `auth.users`, `title`, `doc jsonb`, `created_at`, `updated_at`             | One row per CV.                             |
-| `cv_versions` | `id uuid`, `cv_id`, `doc jsonb`, `reason`, `created_at`                                                | Snapshots.                                  |
+| Table         | Columns                                                                                                                 | Notes                                       |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `profiles`    | `user_id` → `auth.users`, `role`, `suspended_at`, `setup_pending`, name, headline, phone, country, state, city, `photo` | One per account, made on its first request. |
+| `auth.users`  | owned by Supabase Auth                                                                                                  | Never written by the app.                   |
+| `cvs`         | `id uuid`, `user_id uuid` → `auth.users`, `title`, `doc jsonb`, `created_at`, `updated_at`                              | One row per CV.                             |
+| `cv_versions` | `id uuid`, `cv_id`, `doc jsonb`, `reason`, `created_at`                                                                 | Snapshots.                                  |
 
 All three tables have row level security on, no policies and no privileges for the `anon` and
 `authenticated` roles, so Supabase's data API cannot read them. The API connects as the database
@@ -170,6 +170,12 @@ owner (which bypasses RLS) and scopes every query to the verified user id itself
   database: a failure leaves the account blocked.
 - `SUPABASE_SERVICE_ROLE_KEY` is read only in `apps/api/src/services/accounts.ts`.
 - A new CV's profile section is copied once from the account; later changes do not touch existing CVs.
+- There is no public sign-up (it is turned off in Supabase). The admin invites by email, which creates
+  the account with `setup_pending` set. The link opens `/accept-invite`, which verifies it only when a
+  button is pressed, then collects a password, name and contact info. `setup_pending` sends the web app
+  there until that is done; it does not block other routes.
+- Supabase will not invite a confirmed account again, so resending to someone who accepted but did not
+  finish replaces the account, and is refused if it holds a CV.
 
 Snapshot policy: before a save, if the newest snapshot is older than 10 minutes, the
 current document is copied to `cv_versions`. A restore also snapshots first, so it can
@@ -192,9 +198,12 @@ to the signed-in user. A suspended user gets 403 on every route; `/api/admin/*` 
 | POST   | `/api/cvs/:id/versions/:versionId/restore` | restored CV                                                                |
 | GET    | `/api/cvs/:id/pdf`                         | `application/pdf`                                                          |
 | POST   | `/api/ai/suggest`                          | `{ task, text, context? }` → streamed `text/plain`                         |
-| GET    | `/api/me`                                  | own details, email and role                                                |
+| GET    | `/api/me`                                  | own details, email, role and whether setup is pending                      |
 | PATCH  | `/api/me`                                  | name, headline, phone, country, state, city, photo (`null` removes it)     |
-| GET    | `/api/admin/users`                         | every account with role, suspended, join date and number of CVs            |
+| GET    | `/api/admin/users`                         | every account with role, status, join and invite dates and number of CVs   |
+| POST   | `/api/me/setup`                            | name, headline and contact info; ends an invitee's setup                   |
+| POST   | `/api/admin/invitations`                   | `{ email }` → 204; Supabase emails the invitation                          |
+| POST   | `/api/admin/users/:id/resend-invitation`   | 204, only while setup is pending                                           |
 | POST   | `/api/admin/users/:id/suspend`             | 204                                                                        |
 | POST   | `/api/admin/users/:id/restore`             | 204                                                                        |
 | POST   | `/api/admin/users/:id/reset-password`      | 204; Supabase emails the link                                              |
@@ -268,4 +277,4 @@ The app is one Node process (API + built web app) plus Postgres. Any of these wo
 3. Drag-and-drop section ordering between main column and sidebar.
 4. Import an existing CV (PDF/DOCX → text → Claude structured output → `CvDoc`).
 5. Public share link (read-only rendered HTML), Word export.
-6. Rate limits and usage caps on the AI endpoint before opening sign-ups.
+6. Rate limits and usage caps on the AI endpoint.

@@ -23,7 +23,8 @@ export function ResetPassword() {
     if (password !== f.get("repeat")) return setError("The two passwords do not match.");
     setBusy(true);
     setError("");
-    const { error } = await supabase.auth.updateUser({ password });
+    // password_set: an invited person who resets instead is not asked to choose one again.
+    const { error } = await supabase.auth.updateUser({ password, data: { password_set: true } });
     setBusy(false);
     if (error) setError(error.message);
     else navigate("/");

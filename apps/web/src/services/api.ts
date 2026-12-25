@@ -1,4 +1,4 @@
-import type { AiTask, CvDoc, ProfilePatch } from "@cv/schema";
+import type { AiTask, CvDoc, ProfilePatch, ProfileSetup } from "@cv/schema";
 import type { Account, Cv, Me, Version } from "../types/api.types.ts";
 import { authHeader, supabase } from "./supabase.ts";
 
@@ -51,6 +51,8 @@ export const api = {
   me: () => call<Me>("/api/me"),
   updateMe: (patch: ProfilePatch) =>
     call<Me>("/api/me", { method: "PATCH", body: JSON.stringify(patch) }),
+  setup: (details: ProfileSetup) =>
+    call<Me>("/api/me/setup", { method: "POST", body: JSON.stringify(details) }),
   users: () => call<Account[]>("/api/admin/users"),
   invite: (email: string) =>
     call<void>("/api/admin/invitations", { method: "POST", body: JSON.stringify({ email }) }),

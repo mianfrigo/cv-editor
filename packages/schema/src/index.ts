@@ -170,6 +170,20 @@ export const ProfilePatch = z
   .partial();
 export type ProfilePatch = z.infer<typeof ProfilePatch>;
 
+const name = detail.pipe(z.string().min(1));
+
+/** What an invited person fills in to finish their account. */
+export const ProfileSetup = z.strictObject({
+  firstName: name,
+  lastName: name,
+  headline: detail,
+  phone: detail,
+  country: detail,
+  state: detail,
+  city: detail,
+});
+export type ProfileSetup = z.infer<typeof ProfileSetup>;
+
 export const AI_TASKS = ["summary", "improve", "proofread", "skills"] as const;
 export type AiTask = (typeof AI_TASKS)[number];
 

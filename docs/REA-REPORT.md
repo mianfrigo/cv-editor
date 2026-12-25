@@ -464,7 +464,7 @@ pnpm install
 cp .env.example .env           # set the Supabase and database values
 docker compose up -d           # Postgres 17 on :5432 (user/pass/db: cv/cv/cv)
 pnpm db:migrate
-pnpm db:seed                   # sample CV for SEED_EMAIL (sign up in the app first)
+pnpm db:seed                   # sample CV for SEED_EMAIL (create the account in Supabase first)
 pnpm dev                       # web :5173 (proxies /api), API :3000
 pnpm lint | format | typecheck | test | build
 pnpm db:generate               # after editing packages/db/src/schema.ts
@@ -527,7 +527,7 @@ Environment variables (`.env.example`): `DATABASE_URL`, `SUPABASE_URL`, `VITE_SU
 - `apps/api/src/routes/cvs.ts` — last write wins between two open tabs (add `If-Match` on `updatedAt`
   if needed).
 - `apps/api/src/services/pdf.ts` — one shared Chromium; move to a queue/separate service under load.
-- `apps/api/src/routes/ai.ts` — no per-user rate limit on AI; add before opening sign-ups.
+- `apps/api/src/routes/ai.ts` — AI requests are rate limited per user; counts are held in memory.
 
 ### D.9 Next steps (suggested order)
 

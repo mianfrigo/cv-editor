@@ -1,6 +1,7 @@
 // Local development only: adds a sample CV to an existing account, and on a local database makes
 // that account the admin.
-// Sign up in the app (or in the Supabase dashboard) first, then run `pnpm db:seed` with SEED_EMAIL set.
+// Create the account first (Supabase > Authentication > Users > Add user, or an invitation), then run
+// `pnpm db:seed` with SEED_EMAIL set.
 // On a local Postgres (Supabase Auth stays hosted) also set SEED_USER_ID, the account's UID from
 // Supabase > Authentication > Users: it is copied into the local auth.users stand-in, because cvs.user_id
 // references that table. Safe to run more than once.
@@ -12,7 +13,7 @@ import { setAdmin } from "./set-admin.ts";
 if (process.env.NODE_ENV === "production") throw new Error("seed is for local development only");
 
 const email = process.env.SEED_EMAIL;
-if (!email) throw new Error("set SEED_EMAIL in .env to the email of an account you signed up with");
+if (!email) throw new Error("set SEED_EMAIL in .env to the email of an existing account");
 
 const userId = process.env.SEED_USER_ID;
 if (userId) {
@@ -33,7 +34,7 @@ const { rows } = await db.execute<{ id: string }>(
   sql`select id from auth.users where lower(email) = lower(${email})`,
 );
 const owner = rows[0];
-if (!owner) throw new Error(`no account for ${email} yet: sign up first`);
+if (!owner) throw new Error(`no account for ${email} yet: add it in Supabase first`);
 
 const [hasCv] = await db.select({ id: cvs.id }).from(cvs).where(eq(cvs.userId, owner.id)).limit(1);
 if (hasCv) {
