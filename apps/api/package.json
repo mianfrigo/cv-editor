@@ -8,7 +8,7 @@
     "seed": "node --env-file-if-exists=../../.env src/seed.ts",
     "admin:set": "node --env-file-if-exists=../../.env src/set-admin.ts",
     "typecheck": "tsc -p .",
-    "test": "vitest run"
+    "test": "vitest run --no-file-parallelism"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",
