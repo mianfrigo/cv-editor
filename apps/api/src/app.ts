@@ -2,10 +2,10 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { logger } from "hono/logger";
-import { adminRoutes } from "./admin.ts";
-import { aiRoutes } from "./ai.ts";
-import { cvRoutes } from "./cvs.ts";
-import { meRoutes } from "./me.ts";
+import { adminRoutes } from "./routes/admin.ts";
+import { aiRoutes } from "./routes/ai.ts";
+import { cvRoutes } from "./routes/cvs.ts";
+import { meRoutes } from "./routes/me.ts";
 
 export const app = new Hono();
 

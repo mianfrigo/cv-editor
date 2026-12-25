@@ -69,6 +69,21 @@ src/
 Code used by one feature stays in its folder; move it out when a second one needs it. Tests sit next
 to the code. Imports are relative and name the file (no index files or path aliases).
 
+### API layout
+
+One Hono app per resource, mounted in `app.ts` with `app.route()`. Tests sit beside the code they cover.
+
+```
+apps/api/src/
+├─ index.ts        Starts the server.
+├─ app.ts          Global middleware, route mounting, static web build.
+├─ routes/         admin, ai, cvs, me: one Hono app each.
+├─ middleware/     auth (requireUser, requireAdmin), ratelimit.
+├─ services/       accounts (Supabase admin), pdf, sanitize.
+├─ scripts/        seed, set-admin: run from the command line.
+└─ test/           Shared test helpers.
+```
+
 ## 3. Components
 
 ```
@@ -153,7 +168,7 @@ owner (which bypasses RLS) and scopes every query to the verified user id itself
   even with a token it already holds. Role and suspension come from the database, never the token.
 - Suspend writes the database before banning in Supabase, restore lifts the ban before clearing the
   database: a failure leaves the account blocked.
-- `SUPABASE_SERVICE_ROLE_KEY` is read only in `apps/api/src/accounts.ts`.
+- `SUPABASE_SERVICE_ROLE_KEY` is read only in `apps/api/src/services/accounts.ts`.
 - A new CV's profile section is copied once from the account; later changes do not touch existing CVs.
 
 Snapshot policy: before a save, if the newest snapshot is older than 10 minutes, the

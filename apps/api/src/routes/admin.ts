@@ -2,10 +2,10 @@ import { db, profiles } from "@cv/db";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
-import { AccountsError, accounts } from "./accounts.ts";
-import { type AuthEnv, requireAdmin, requireUser } from "./auth.ts";
+import { type AuthEnv, requireAdmin, requireUser } from "../middleware/auth.ts";
+import { rateLimit } from "../middleware/ratelimit.ts";
+import { AccountsError, accounts } from "../services/accounts.ts";
 import { isUuid } from "./cvs.ts";
-import { rateLimit } from "./ratelimit.ts";
 
 type TargetEnv = AuthEnv & { Variables: { target: { id: string; email: string } } };
 

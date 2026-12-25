@@ -355,25 +355,25 @@ upstream.
 
 ## Part C — From findings to this project's design
 
-| VisualCV finding                                                   | What we do instead (and where)                                                                                                                                                                   |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| One JSON document per CV with `main_order` / `side_order`          | Same idea: `CvDoc { template, style, layout: { main, side }, sections }` — `packages/schema/src/index.ts`                                                                                        |
-| Sections keyed by id, a few types                                  | Four types: `profile`, `text`, `dated`, `skills` — same file                                                                                                                                     |
-| Templates are data (`styles`, `fixedStyles`, sidebar sections)     | `Template { id, name, columns, defaults, css }` — `packages/render/src/index.ts`                                                                                                                 |
-| Style value = `cv.style[k] ?? template.default`                    | Same: `{ ...template.defaults, ...doc.style }`                                                                                                                                                   |
-| **Bug 1:** template switch wipes user colours                      | `doc.style` holds only user overrides and is never reset on template change (tested in `render.test.ts`)                                                                                         |
-| Text edits PATCH the whole CV                                      | JSON Merge Patch (RFC 7386) with only what changed, 1 s debounce — `diffPatch` / `mergePatch` in `packages/schema/src/merge-patch.ts`, autosave in `apps/web/src/editor/Editor.tsx`              |
-| **Bug 2:** TinyMCE re-encodes text, causing phantom saves          | TipTap (clean HTML out), server-side `sanitize-html` allow-list (`apps/api/src/sanitize.ts`), and the client skips empty diffs                                                                   |
-| Client preview (styled-components) vs separate server PDF renderer | One renderer (`renderParts` / `renderCv`) used by the editor (a shadow root), the thumbnails and PDF preview (a sandboxed `<iframe srcdoc>`) **and** the PDF (`apps/api/src/pdf.ts`)             |
-| JWT in headers, refreshed per response                             | Supabase Auth: `supabase-js` refreshes the access token, the API verifies it per request (`apps/api/src/auth.ts`). Same origin: Vite proxies `/api` in dev, the API serves the web build in prod |
-| One streaming `POST suggestions` with a `task` field               | Same: `POST /api/ai/suggest { task, text, context }` → streamed `text/plain` — `apps/api/src/ai.ts`                                                                                              |
-| Raw chunks labelled `text/event-stream`                            | Honest `text/plain` via Hono `streamText`                                                                                                                                                        |
-| Refusals detected by matching phrases                              | `stop_reason === "refusal"` from the API, plus server-side fallback (`fallbacks: "default"`)                                                                                                     |
-| Discard / Regenerate / Accept                                      | Insert / Discard; nothing changes until Insert — `apps/web/src/editor/AiButton.tsx`                                                                                                              |
-| Versions at intervals + restore                                    | Snapshot if newest is > 10 min old, plus one before every restore — `apps/api/src/cvs.ts`                                                                                                        |
-| Server PDF, headless browser (inferred)                            | Playwright Chromium `page.pdf()`, one shared browser                                                                                                                                             |
-| Resume import via `parsings` polling                               | Roadmap: PDF/DOCX → text → Claude structured output → `CvDoc`                                                                                                                                    |
-| `ai_entries` structured AI output                                  | Roadmap: use structured outputs instead of a second endpoint                                                                                                                                     |
+| VisualCV finding                                                   | What we do instead (and where)                                                                                                                                                                              |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One JSON document per CV with `main_order` / `side_order`          | Same idea: `CvDoc { template, style, layout: { main, side }, sections }` — `packages/schema/src/index.ts`                                                                                                   |
+| Sections keyed by id, a few types                                  | Four types: `profile`, `text`, `dated`, `skills` — same file                                                                                                                                                |
+| Templates are data (`styles`, `fixedStyles`, sidebar sections)     | `Template { id, name, columns, defaults, css }` — `packages/render/src/index.ts`                                                                                                                            |
+| Style value = `cv.style[k] ?? template.default`                    | Same: `{ ...template.defaults, ...doc.style }`                                                                                                                                                              |
+| **Bug 1:** template switch wipes user colours                      | `doc.style` holds only user overrides and is never reset on template change (tested in `render.test.ts`)                                                                                                    |
+| Text edits PATCH the whole CV                                      | JSON Merge Patch (RFC 7386) with only what changed, 1 s debounce — `diffPatch` / `mergePatch` in `packages/schema/src/merge-patch.ts`, autosave in `apps/web/src/editor/Editor.tsx`                         |
+| **Bug 2:** TinyMCE re-encodes text, causing phantom saves          | TipTap (clean HTML out), server-side `sanitize-html` allow-list (`apps/api/src/services/sanitize.ts`), and the client skips empty diffs                                                                     |
+| Client preview (styled-components) vs separate server PDF renderer | One renderer (`renderParts` / `renderCv`) used by the editor (a shadow root), the thumbnails and PDF preview (a sandboxed `<iframe srcdoc>`) **and** the PDF (`apps/api/src/services/pdf.ts`)               |
+| JWT in headers, refreshed per response                             | Supabase Auth: `supabase-js` refreshes the access token, the API verifies it per request (`apps/api/src/middleware/auth.ts`). Same origin: Vite proxies `/api` in dev, the API serves the web build in prod |
+| One streaming `POST suggestions` with a `task` field               | Same: `POST /api/ai/suggest { task, text, context }` → streamed `text/plain` — `apps/api/src/routes/ai.ts`                                                                                                  |
+| Raw chunks labelled `text/event-stream`                            | Honest `text/plain` via Hono `streamText`                                                                                                                                                                   |
+| Refusals detected by matching phrases                              | `stop_reason === "refusal"` from the API, plus server-side fallback (`fallbacks: "default"`)                                                                                                                |
+| Discard / Regenerate / Accept                                      | Insert / Discard; nothing changes until Insert — `apps/web/src/editor/AiButton.tsx`                                                                                                                         |
+| Versions at intervals + restore                                    | Snapshot if newest is > 10 min old, plus one before every restore — `apps/api/src/routes/cvs.ts`                                                                                                            |
+| Server PDF, headless browser (inferred)                            | Playwright Chromium `page.pdf()`, one shared browser                                                                                                                                                        |
+| Resume import via `parsings` polling                               | Roadmap: PDF/DOCX → text → Claude structured output → `CvDoc`                                                                                                                                               |
+| `ai_entries` structured AI output                                  | Roadmap: use structured outputs instead of a second endpoint                                                                                                                                                |
 
 ---
 
@@ -417,15 +417,20 @@ sanitize-html 2.19 · PostgreSQL 17 (Docker).
 
 ```
 apps/api/src
-  index.ts      starts the server (PORT, default 3000)
-  app.ts        Hono app: /health, /api/cvs, /api/ai, static web build (WEB_DIST)
-  auth.ts       Supabase JWT check (JWKS via jose) + requireUser middleware (sets c.var.userId)
-  cvs.ts        CV CRUD, merge-patch save, versions, restore, PDF
-  ai.ts         POST /api/ai/suggest, streaming Claude
-  pdf.ts        shared Chromium, htmlToPdf()
-  sanitize.ts   rich-text allow-list
-  seed.ts       sample CV for the account in SEED_EMAIL (pnpm db:seed)
-  app.test.ts   integration tests (need DATABASE_URL)
+  index.ts            starts the server (PORT, default 3000)
+  app.ts              Hono app: /health, /api/cvs, /api/ai, /api/me, /api/admin, static web build (WEB_DIST)
+  middleware/auth.ts  Supabase JWT check (JWKS via jose) + requireUser / requireAdmin
+  middleware/ratelimit.ts  per-user request limits
+  routes/cvs.ts       CV CRUD, merge-patch save, versions, restore, PDF
+  routes/ai.ts        POST /api/ai/suggest, streaming Claude
+  routes/me.ts        account profile
+  routes/admin.ts     user management
+  services/accounts.ts  Supabase admin calls
+  services/pdf.ts     shared Chromium, htmlToPdf()
+  services/sanitize.ts  rich-text allow-list
+  scripts/seed.ts     sample CV for the account in SEED_EMAIL (pnpm db:seed)
+  scripts/set-admin.ts  pnpm admin:set <email>
+  app.test.ts         integration tests (need DATABASE_URL)
 apps/web/src
   main.tsx      router + session guard
   api.ts        fetch helpers, auth client, streaming suggest()
@@ -519,10 +524,10 @@ Environment variables (`.env.example`): `DATABASE_URL`, `SUPABASE_URL`, `VITE_SU
 
 ### D.8 Known shortcuts (`ponytail:` comments in code)
 
-- `apps/api/src/cvs.ts` — last write wins between two open tabs (add `If-Match` on `updatedAt`
+- `apps/api/src/routes/cvs.ts` — last write wins between two open tabs (add `If-Match` on `updatedAt`
   if needed).
-- `apps/api/src/pdf.ts` — one shared Chromium; move to a queue/separate service under load.
-- `apps/api/src/ai.ts` — no per-user rate limit on AI; add before opening sign-ups.
+- `apps/api/src/services/pdf.ts` — one shared Chromium; move to a queue/separate service under load.
+- `apps/api/src/routes/ai.ts` — no per-user rate limit on AI; add before opening sign-ups.
 
 ### D.9 Next steps (suggested order)
 

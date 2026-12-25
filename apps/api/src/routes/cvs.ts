@@ -3,9 +3,9 @@ import { renderCv } from "@cv/render";
 import { CvPatchable, mergePatch, starterDoc } from "@cv/schema";
 import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { type AuthEnv, requireUser } from "./auth.ts";
-import { htmlToPdf, PdfBusyError } from "./pdf.ts";
-import { sanitizeDoc } from "./sanitize.ts";
+import { type AuthEnv, requireUser } from "../middleware/auth.ts";
+import { htmlToPdf, PdfBusyError } from "../services/pdf.ts";
+import { sanitizeDoc } from "../services/sanitize.ts";
 
 const SNAPSHOT_EVERY_MS = 10 * 60 * 1000;
 const MAX_CVS = 20;
