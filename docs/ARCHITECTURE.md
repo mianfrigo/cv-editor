@@ -247,7 +247,8 @@ Runs on pushes to `main` and on pull requests; a newer push cancels the older ru
 6. `pnpm turbo test` (API tests use that database)
 7. `pnpm turbo build`
 
-Deployment is a separate job to add once the host is chosen (see below).
+Deployment is not a CI job: Render deploys `main` once these checks pass (`render.yaml`; steps in the
+README, "Render (free plan)").
 
 ## 9. Deployment options
 

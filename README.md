@@ -108,3 +108,34 @@ WEB_DIST=../web/dist NODE_ENV=production pnpm --filter @cv/api start
 Set `SUPABASE_URL`, `DATABASE_URL`, `ANTHROPIC_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and `APP_URL` in the host's secret store, and
 `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` in the build environment (they are compiled
 into the web app). Add the production URL to Authentication > URL Configuration. PDF export needs Chromium on the host.
+
+### Render (free plan)
+
+[`Dockerfile`](Dockerfile) builds the one container and [`render.yaml`](render.yaml) describes the
+service. Before the first deploy, set `region` in `render.yaml` to the one closest to your Supabase
+project.
+
+1. Run `pnpm db:migrate` against the Supabase database. The container never migrates.
+2. In Render, choose **New > Blueprint** and connect the repository.
+3. Enter the values it asks for. `APP_URL` is the service's `https://<name>.onrender.com` address,
+   and `VITE_SUPABASE_URL` is the same as `SUPABASE_URL`. For `DATABASE_URL` use Supabase's
+   **Session pooler** string, ending in `?sslmode=verify-full&sslrootcert=/etc/secrets/prod-ca-2021.crt`.
+4. On the service, add a **Secret File** named `prod-ca-2021.crt` (Supabase: Database settings > SSL),
+   then deploy again.
+5. In Supabase, under Authentication > URL Configuration, set the Site URL to `APP_URL` and add
+   `<APP_URL>/reset-password` to the redirect URLs.
+
+Later, Render deploys `main` once CI passes. Free plan limits: the service sleeps after 15 idle
+minutes and takes about a minute to wake, its memory-held rate limits reset when it does, and Render
+says not to use it for production.
+
+**If PDF export fails with `Chromium sandboxing failed`**, the host does not allow the sandbox.
+Setting `PDF_SANDBOX=off` on the service makes export work, but removes a layer of protection around
+a browser that renders what users typed. Decide that knowingly.
+
+To try the container locally:
+
+```sh
+docker build -t cv-editor --build-arg VITE_SUPABASE_URL=... --build-arg VITE_SUPABASE_PUBLISHABLE_KEY=... .
+docker run --rm -p 3998:3000 -e SUPABASE_URL=... -e DATABASE_URL=... cv-editor
+```
