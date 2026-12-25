@@ -1,6 +1,7 @@
 import { serveStatic } from "@hono/node-server/serve-static";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { compress } from "hono/compress";
 import { defineHandler } from "hono/handler";
 import { logger } from "hono/logger";
 import { adminRoutes } from "./routes/admin.ts";
@@ -36,6 +37,17 @@ app.route("/api/admin", adminRoutes);
 // In production the API also serves the built web app, so everything is one origin.
 const webDist = process.env.WEB_DIST;
 if (webDist) {
-  app.use("/*", serveStatic({ root: webDist }));
-  app.get("*", serveStatic({ path: `${webDist}/index.html` }));
+  // Build files carry a hash of their content in the name, so a browser may keep one for good.
+  // Everything else is asked for again on each visit, or a deploy would not reach it.
+  const keep = (value: string) => (_path: string, c: Context) => c.header("Cache-Control", value);
+  const revalidate = keep("no-cache");
+
+  // Only what gets this far is compressed: the API has answered before, so the AI stream is not.
+  app.use("/*", compress());
+  app.use(
+    "/assets/*",
+    serveStatic({ root: webDist, onFound: keep("public, max-age=31536000, immutable") }),
+  );
+  app.use("/*", serveStatic({ root: webDist, onFound: revalidate }));
+  app.get("*", serveStatic({ path: `${webDist}/index.html`, onFound: revalidate }));
 }
