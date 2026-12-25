@@ -1,0 +1,22 @@
+import { LinearProgress } from "@mui/material";
+import { Navigate, Outlet, useNavigation } from "react-router";
+import { Loading } from "../components/common/Loading/Loading.tsx";
+import { useSession } from "../hooks/useSession.ts";
+
+/** The screens under this need a signed-in account. */
+export function ProtectedRoute() {
+  const session = useSession();
+  const navigating = useNavigation().state !== "idle";
+  if (session === undefined) return <Loading />;
+  if (!session) return <Navigate to="/login" replace />;
+  return (
+    <>
+      {/* A screen downloads on first visit; without this a click looks like it did nothing. */}
+      {navigating && (
+        <LinearProgress sx={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 2000 }} />
+      )}
+      {/* Another account signing in on this browser gets fresh screens, not the last one's forms. */}
+      <Outlet key={session.user.id} />
+    </>
+  );
+}
