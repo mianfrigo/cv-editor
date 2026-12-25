@@ -3,6 +3,8 @@ import { z } from "zod";
 export { diffPatch, mergePatch } from "./merge-patch.ts";
 
 const id = z.string().min(1).max(64);
+
+export const MAX_SECTIONS = 50;
 const short = z.string().max(200);
 const html = z.string().max(20_000);
 
@@ -118,12 +120,19 @@ export const CvDoc = z
     language: z.enum(LANGUAGES.map((l) => l.code) as [LanguageCode, ...LanguageCode[]]).optional(),
     style: StyleTokens.partial(),
     layout: z.object({ main: z.array(id), side: z.array(id) }),
-    sections: z.record(id, Section),
+    sections: z
+      .record(id, Section)
+      .refine((s) => Object.keys(s).length <= MAX_SECTIONS, "too many sections"),
   })
   .refine(
-    (d) => [...d.layout.main, ...d.layout.side].every((k) => k in d.sections),
+    (d) => [...d.layout.main, ...d.layout.side].every((k) => Object.hasOwn(d.sections, k)),
     "layout lists a section that does not exist",
-  );
+  )
+  // Each entry is drawn once per listing, so a repeated key would multiply the rendered page.
+  .refine((d) => {
+    const keys = [...d.layout.main, ...d.layout.side];
+    return new Set(keys).size === keys.length;
+  }, "layout lists a section twice");
 
 export const CvPatchable = z.object({
   title: z.string().min(1).max(200),

@@ -36,6 +36,8 @@ export function ResetPassword() {
         </Typography>
         {valid ? (
           <>
+            {/* Whose password this is: a link someone else sent signs in as them. */}
+            <Typography color="text.secondary">For {session.user.email}</Typography>
             {["password", "repeat"].map((name) => (
               <TextField
                 key={name}
