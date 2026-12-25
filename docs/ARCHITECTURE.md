@@ -45,6 +45,30 @@ cv-editor/
 Workspace packages export their TypeScript source directly (no `dist/`). Vite, Vitest
 and Node 24 all read it as is. Only `apps/web` has a build step.
 
+### Web app layout
+
+`apps/web/src` follows the
+[feature-based layout](https://dev.to/pramod_boda/recommended-folder-structure-for-react-2025-48mc):
+
+```
+src/
+├─ assets/       Images.
+├─ components/   Shared UI: common/ and layout/, one folder per component.
+├─ config/       Environment variables.
+├─ features/     Code owned by one feature: editor/, settings/ (components/, utils/, types.ts).
+├─ hooks/        Shared hooks.
+├─ pages/        One folder per screen.
+├─ routes/       The router and the sign-in guard.
+├─ services/     The API client and Supabase.
+├─ styles/       MUI theme and shared styles.
+├─ types/        Shared types.
+├─ utils/        Shared helpers.
+└─ App.tsx, main.tsx
+```
+
+Code used by one feature stays in its folder; move it out when a second one needs it. Tests sit next
+to the code. Imports are relative and name the file (no index files or path aliases).
+
 ## 3. Components
 
 ```
