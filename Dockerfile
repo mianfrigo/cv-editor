@@ -27,4 +27,7 @@ COPY --from=web /app/apps/web/dist apps/web/dist
 RUN usermod --append --groups 1000 pwuser
 # Not root: Chromium's sandbox needs that.
 USER pwuser
-CMD ["node", "apps/api/src/index.ts"]
+# Migrations first: if one fails the server does not start, and the host keeps the previous deploy.
+# exec, so that node still receives the host's stop signal.
+# ponytail: no lock between instances; add one if the service ever runs more than one.
+CMD ["sh", "-c", "node packages/db/src/migrate.ts && exec node apps/api/src/index.ts"]
