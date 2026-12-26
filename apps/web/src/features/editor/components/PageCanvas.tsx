@@ -44,6 +44,20 @@ function focusField(root: ShadowRoot, ref: FieldRef) {
   s?.addRange(range);
 }
 
+/** Outlines the entry being worked on. */
+function markItem(
+  root: ShadowRoot | null | undefined,
+  key: string | undefined,
+  item: string | undefined,
+) {
+  if (!root) return;
+  for (const el of root.querySelectorAll("[data-item].active")) el.classList.remove("active");
+  if (key && item)
+    root
+      .querySelector(`[data-s="${CSS.escape(key)}"] [data-item="${CSS.escape(item)}"]`)
+      ?.classList.add("active");
+}
+
 /** Outlines one section with a class; a redraw wipes it, so this runs after every write too. */
 function mark(root: ShadowRoot | null | undefined, cls: string, key: string | undefined) {
   if (!root) return;
@@ -121,6 +135,10 @@ export function PageCanvas(props: {
   zoom?: number;
   /** Told the fit-to-width scale whenever it changes and no zoom is set. */
   onFit?: (scale: number) => void;
+  /** Phones: CSS that reflows the page to one column, shown at the box's own width and size. */
+  reflow?: string;
+  /** Id of the entry to outline, inside the `hover` section. */
+  hoverItem?: string;
   /** Key of the section to outline. */
   selected?: string;
   /** The section the pointer is over, outlined lightly. */
@@ -143,7 +161,7 @@ export function PageCanvas(props: {
   /** Focus this field (caret at the end) after the next redraw. */
   focusRequest?: FieldRef;
 }) {
-  const { parts, selected, zoom, onFit } = props;
+  const { parts, selected, zoom, onFit, reflow } = props;
   // The handlers change every render; the listeners on the shadow root always call the latest.
   const handlers = useRef(props);
   handlers.current = props;
@@ -172,6 +190,8 @@ export function PageCanvas(props: {
   const hoverRef = useRef(props.hover);
   hoverRef.current = props.hover;
   const lastHover = useRef<string | undefined>(undefined);
+  const hoverItemRef = useRef(props.hoverItem);
+  hoverItemRef.current = props.hoverItem;
   // The focus request already carried out, so a later redraw does not pull focus back to it.
   const focused = useRef<FieldRef | undefined>(undefined);
   // Bumped whenever the page may have moved, so the overlay is drawn again at the new place.
@@ -204,7 +224,7 @@ export function PageCanvas(props: {
     const el = host.current;
     if (!el) return;
     const root = el.shadowRoot ?? el.attachShadow({ mode: "open" });
-    const html = `<style>${parts.css}${canvasCss}</style>${parts.body}`;
+    const html = `<style>${parts.css}${canvasCss}${reflow ?? ""}</style>${parts.body}`;
     const key = html;
     if (typing.current && root.firstChild) {
       // The field on screen is already up to date, and a rewrite would drop the caret.
@@ -220,6 +240,7 @@ export function PageCanvas(props: {
     makeEditable(root);
     mark(root, "selected", selectedRef.current);
     mark(root, "hover", hoverRef.current);
+    markItem(root, hoverRef.current, hoverItemRef.current);
     moved();
     ensureFonts(parts.fontsHref);
     const back = refocus.current;
@@ -229,7 +250,7 @@ export function PageCanvas(props: {
     const want = back && Date.now() - back.at < 500 ? back.ref : fresh;
     if (want) focusField(root, want);
     if (fresh) focused.current = fresh;
-  }, [parts]);
+  }, [parts, reflow]);
 
   // Puts a closed description back as plain markup, once the editor has left its block.
   useLayoutEffect(() => {
@@ -296,7 +317,12 @@ export function PageCanvas(props: {
       if (type)
         handlers.current.onAction?.({ type: type as PageAction["type"], section: target.section });
     };
-    root.addEventListener("pointermove", over, { signal });
+    // A finger moves to scroll, not to point; a tap arrives as a click.
+    root.addEventListener(
+      "pointermove",
+      (e) => (e as PointerEvent).pointerType !== "touch" && over(e),
+      { signal },
+    );
     root.addEventListener("focusin", pick, { signal });
     root.addEventListener("click", pick, { signal });
     // A description that kept focus after Escape is opened again with Enter or Space.
@@ -343,13 +369,19 @@ export function PageCanvas(props: {
   }, []);
 
   useEffect(() => mark(host.current?.shadowRoot, "selected", selected), [selected]);
-  useEffect(() => mark(host.current?.shadowRoot, "hover", props.hover), [props.hover]);
+  useEffect(() => {
+    // Nothing is pointed at any more, so the same target counts again.
+    if (!props.hover) lastHover.current = undefined;
+    mark(host.current?.shadowRoot, "hover", props.hover);
+    markItem(host.current?.shadowRoot, props.hover, props.hoverItem);
+  }, [props.hover, props.hoverItem]);
 
   useImperativeHandle(props.ref, () => ({
     scrollTo: (section) => {
       const el = host.current?.shadowRoot?.querySelector(`[data-s="${CSS.escape(section)}"]`);
       const first = el && boxes(el)[0];
-      first?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      const block = handlers.current.reflow ? "start" : "nearest";
+      first?.scrollIntoView({ block, behavior: "smooth" });
     },
   }));
 
@@ -395,10 +427,10 @@ export function PageCanvas(props: {
   };
 
   const fit = width ? Math.min(1, width / PW) : 0.5;
-  const scale = zoom ?? fit;
+  const scale = reflow ? 1 : (zoom ?? fit);
   useEffect(() => {
-    if (zoom === undefined && width) onFit?.(fit);
-  }, [fit, width, zoom, onFit]);
+    if (!reflow && zoom === undefined && width) onFit?.(fit);
+  }, [fit, width, zoom, onFit, reflow]);
 
   return (
     <Box
@@ -414,20 +446,24 @@ export function PageCanvas(props: {
       <Box
         ref={sized}
         sx={{
-          width: PW * scale,
-          height: height * scale,
+          width: reflow ? "100%" : PW * scale,
+          height: reflow ? "auto" : height * scale,
           mx: "auto",
           bgcolor: "#fff",
           overflow: "clip", // not "hidden": that would be a scroll container and swallow scrollIntoView
-          borderRadius: "6px",
-          boxShadow: "0 1px 2px rgba(20,40,90,.08), 0 20px 40px -20px rgba(20,40,90,.3)",
+          borderRadius: reflow ? 0 : "6px",
+          boxShadow: reflow
+            ? "none"
+            : "0 1px 2px rgba(20,40,90,.08), 0 20px 40px -20px rgba(20,40,90,.3)",
         }}
       >
         <div
           ref={host}
           role="document"
           aria-label="CV"
-          style={{ width: PW, transform: `scale(${scale})`, transformOrigin: "0 0" }}
+          style={
+            reflow ? undefined : { width: PW, transform: `scale(${scale})`, transformOrigin: "0 0" }
+          }
         />
       </Box>
       <Box sx={{ position: "absolute", inset: 0, pointerEvents: "none" }}>

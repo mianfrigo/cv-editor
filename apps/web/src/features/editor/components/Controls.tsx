@@ -12,8 +12,10 @@ import { Button, IconButton, Paper, Tooltip } from "@mui/material";
 /** What the pointer is over: a section, one entry of it, or one field (the photo). */
 export type Target = { section: string; item?: string; field?: string };
 
-type Action = {
+export type Action = {
   label: string;
+  /** The word under the icon in the phone's action bar. */
+  short: string;
   icon: React.ReactNode;
   disabled?: boolean;
   run: (button: HTMLElement) => void;
@@ -64,48 +66,54 @@ function Bar(props: { label: string; rect: DOMRect; top: number; actions: Action
   );
 }
 
-/** The bars that float over the page: one for the section under the pointer, one for its entry. */
-export function Controls(props: {
-  target: Target | undefined;
-  rectOf: (t: Target) => DOMRect | undefined;
-  section: Section | undefined;
+export type ControlHandlers = {
+  moveSection: (key: string, dir: -1 | 1) => void;
+  duplicateSection: (key: string) => void;
+  deleteSection: (key: string) => void;
+  moveEntry: (section: string, item: string, dir: -1 | 1) => void;
+  removeEntry: (section: string, item: string) => void;
+  /** Open the link / level box under the button that was clicked. */
+  openLink: (anchor: HTMLElement, section: string, item: string) => void;
+  openLevel: (anchor: HTMLElement, section: string, item: string) => void;
+  /** Open the AI box under the button that was clicked. */
+  openAi: (
+    anchor: HTMLElement,
+    kind: "entry" | "text" | "skills",
+    section: string,
+    item?: string,
+  ) => void;
+  pickPhoto: () => void;
+  removePhoto: () => void;
+};
+
+export type AiAction = {
+  label: string;
+  short: string;
+  kind: "entry" | "text" | "skills";
+  item?: string;
+};
+
+/** What can be done to the section under the pointer, and to its entry. */
+export function actionsFor(props: {
+  target: Target;
+  section: Section;
   isFirst: boolean;
   isLast: boolean;
-  on: {
-    moveSection: (key: string, dir: -1 | 1) => void;
-    duplicateSection: (key: string) => void;
-    deleteSection: (key: string) => void;
-    moveEntry: (section: string, item: string, dir: -1 | 1) => void;
-    removeEntry: (section: string, item: string) => void;
-    /** Open the link / level box under the button that was clicked. */
-    openLink: (anchor: HTMLElement, section: string, item: string) => void;
-    openLevel: (anchor: HTMLElement, section: string, item: string) => void;
-    /** Open the AI box under the button that was clicked. */
-    openAi: (
-      anchor: HTMLElement,
-      kind: "entry" | "text" | "skills",
-      section: string,
-      item?: string,
-    ) => void;
-    pickPhoto: () => void;
-    removePhoto: () => void;
-  };
+  on: ControlHandlers;
 }) {
   const { target, section, on } = props;
-  if (!target || !section) return null;
   const key = target.section;
-  const rect = props.rectOf({ section: key });
-  if (!rect) return null;
-
   const sectionActions: Action[] = [
     {
       label: "Move section up",
+      short: "Up",
       icon: <ArrowUpward fontSize="small" />,
       disabled: props.isFirst,
       run: () => on.moveSection(key, -1),
     },
     {
       label: "Move section down",
+      short: "Down",
       icon: <ArrowDownward fontSize="small" />,
       disabled: props.isLast,
       run: () => on.moveSection(key, 1),
@@ -114,12 +122,14 @@ export function Controls(props: {
   if (section.type === "profile") {
     sectionActions.push({
       label: section.photo ? "Replace photo" : "Add photo",
+      short: "Photo",
       icon: <PhotoCameraOutlined fontSize="small" />,
       run: () => on.pickPhoto(),
     });
     if (section.photo)
       sectionActions.push({
         label: "Remove picture",
+        short: "Remove",
         icon: <DeleteOutlined fontSize="small" />,
         run: () => on.removePhoto(),
       });
@@ -127,11 +137,13 @@ export function Controls(props: {
     sectionActions.push(
       {
         label: "Duplicate section",
+        short: "Copy",
         icon: <ContentCopyOutlined fontSize="small" />,
         run: () => on.duplicateSection(key),
       },
       {
         label: "Delete section",
+        short: "Delete",
         icon: <DeleteOutlined fontSize="small" />,
         run: () => on.deleteSection(key),
       },
@@ -142,61 +154,84 @@ export function Controls(props: {
   const list = section.type === "dated" || section.type === "skills" ? section.items : [];
   const at = target.item ? list.findIndex((i) => i.id === target.item) : -1;
   const item = target.item;
-  const itemRect = item && at >= 0 ? props.rectOf({ section: key, item }) : undefined;
   const skills = section.type === "skills";
-  const entryActions: Action[] = item
-    ? [
-        skills
-          ? {
-              label: "Skill level",
-              icon: <TuneOutlined fontSize="small" />,
-              run: (button) => on.openLevel(button, key, item),
-            }
-          : {
-              label: "Edit link",
-              icon: <InsertLinkOutlined fontSize="small" />,
-              run: (button) => on.openLink(button, key, item),
-            },
-        {
-          label: "Move entry up",
-          icon: <ArrowUpward fontSize="small" />,
-          disabled: at === 0,
-          run: () => on.moveEntry(key, item, -1),
-        },
-        {
-          label: "Move entry down",
-          icon: <ArrowDownward fontSize="small" />,
-          disabled: at === list.length - 1,
-          run: () => on.moveEntry(key, item, 1),
-        },
-        {
-          label: "Delete entry",
-          icon: <DeleteOutlined fontSize="small" />,
-          run: () => on.removeEntry(key, item),
-        },
-      ]
-    : [];
+  const entryActions: Action[] =
+    item && at >= 0
+      ? [
+          skills
+            ? {
+                label: "Skill level",
+                short: "Level",
+                icon: <TuneOutlined fontSize="small" />,
+                run: (button) => on.openLevel(button, key, item),
+              }
+            : {
+                label: "Edit link",
+                short: "Link",
+                icon: <InsertLinkOutlined fontSize="small" />,
+                run: (button) => on.openLink(button, key, item),
+              },
+          {
+            label: "Move entry up",
+            short: "Up",
+            icon: <ArrowUpward fontSize="small" />,
+            disabled: at === 0,
+            run: () => on.moveEntry(key, item, -1),
+          },
+          {
+            label: "Move entry down",
+            short: "Down",
+            icon: <ArrowDownward fontSize="small" />,
+            disabled: at === list.length - 1,
+            run: () => on.moveEntry(key, item, 1),
+          },
+          {
+            label: "Delete entry",
+            short: "Delete",
+            icon: <DeleteOutlined fontSize="small" />,
+            run: () => on.removeEntry(key, item),
+          },
+        ]
+      : [];
 
-  // "Improve with AI" under the description of the entry or text section, "Suggest skills" under skills.
-  const ai:
-    | { label: string; rect: DOMRect; kind: "entry" | "text" | "skills"; item?: string }
-    | undefined =
-    section.type === "dated" && item && itemRect
-      ? {
-          label: "Improve with AI",
-          kind: "entry",
-          item,
-          rect: props.rectOf({ section: key, item, field: "html" }) ?? itemRect,
-        }
+  // "Improve with AI" for an entry's or a text section's description, "Suggest skills" for skills.
+  const ai: AiAction | undefined =
+    section.type === "dated" && item && at >= 0
+      ? { label: "Improve with AI", short: "Improve", kind: "entry", item }
       : section.type === "text"
-        ? {
-            label: "Improve with AI",
-            kind: "text",
-            rect: props.rectOf({ section: key, field: "html" }) ?? rect,
-          }
+        ? { label: "Improve with AI", short: "Improve", kind: "text" }
         : section.type === "skills"
-          ? { label: "Suggest skills", kind: "skills", rect }
+          ? { label: "Suggest skills", short: "Suggest", kind: "skills" }
           : undefined;
+
+  return { section: sectionActions, entry: entryActions, ai };
+}
+
+/** The bars that float over the page: one for the section under the pointer, one for its entry. */
+export function Controls(props: {
+  target: Target | undefined;
+  rectOf: (t: Target) => DOMRect | undefined;
+  section: Section | undefined;
+  isFirst: boolean;
+  isLast: boolean;
+  on: ControlHandlers;
+}) {
+  const { target, section, on } = props;
+  if (!target || !section) return null;
+  const key = target.section;
+  const rect = props.rectOf({ section: key });
+  if (!rect) return null;
+
+  const actions = actionsFor({ ...props, target, section });
+  const { ai } = actions;
+  const item = target.item;
+  const itemRect = item && actions.entry.length ? props.rectOf({ section: key, item }) : undefined;
+  // The button sits under the description it works on; skills have none, so under the section.
+  const aiRect = !ai
+    ? undefined
+    : ai.kind === "skills"
+      ? rect
+      : (props.rectOf({ section: key, item: ai.item, field: "html" }) ?? itemRect ?? rect);
 
   const photoRect =
     target.field === "photo" && section.type === "profile" && section.photo
@@ -205,16 +240,21 @@ export function Controls(props: {
 
   return (
     <>
-      <Bar label="Section" rect={rect} top={Math.max(-4, rect.top - 30)} actions={sectionActions} />
+      <Bar
+        label="Section"
+        rect={rect}
+        top={Math.max(-4, rect.top - 30)}
+        actions={actions.section}
+      />
       {item && itemRect && (
         <Bar
           label="Entry"
           rect={itemRect}
           top={Math.max(-4, itemRect.top - 14)}
-          actions={entryActions}
+          actions={actions.entry}
         />
       )}
-      {ai && (
+      {ai && aiRect && (
         <Button
           size="small"
           variant="outlined"
@@ -223,8 +263,8 @@ export function Controls(props: {
           sx={{
             position: "absolute",
             // Right-aligned and tucked into the gap below the block, so it covers as little of the next one as it can.
-            left: ai.rect.right,
-            top: ai.rect.bottom - 6,
+            left: aiRect.right,
+            top: aiRect.bottom - 6,
             transform: "translateX(-100%)",
             minHeight: 0,
             py: 0.25,
