@@ -23,9 +23,11 @@ export function PageFrame(props: { html: string; title: string; size?: PageSize 
           overflow: "hidden",
         }}
       >
+        {/* allow-same-origin keeps the frame in the app's process: in a separate one, Chrome's phone
+            emulation draws it cut off. Safe only while scripts stay blocked, so never add allow-scripts. */}
         <iframe
           title={props.title}
-          sandbox=""
+          sandbox="allow-same-origin"
           srcDoc={props.html}
           tabIndex={-1}
           style={{
