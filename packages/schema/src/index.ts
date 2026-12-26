@@ -142,6 +142,43 @@ export const CvPatchable = z.object({
   doc: CvDoc,
 });
 
+/** The CV an exported PDF carries, as an attached file with this name. */
+export const CV_FILE_NAME = "cv-editor.json";
+/**
+ * Bump when CvDoc gains a field, or an older deployment drops it without a word. Version 1 files
+ * must keep reading after later changes.
+ */
+export const CV_FILE_VERSION = 1;
+
+const CvFileHeader = z.object({ app: z.literal("cv-editor"), version: z.number().int().min(1) });
+
+/** What goes into that file. Sections in neither column are on no page, so they are left out. */
+export function cvFile(title: string, doc: CvDoc): string {
+  const listed = new Set([...doc.layout.main, ...doc.layout.side]);
+  const sections = Object.fromEntries(Object.entries(doc.sections).filter(([k]) => listed.has(k)));
+  const header: z.infer<typeof CvFileHeader> = { app: "cv-editor", version: CV_FILE_VERSION };
+  return JSON.stringify({ ...header, title, doc: { ...doc, sections } });
+}
+
+export type CvFileResult =
+  { ok: true; title: string; doc: CvDoc } | { ok: false; reason: "format" | "newer" };
+
+/** Reads that file. Anyone can write one, so what it holds is checked like any other input. */
+export function parseCvFile(text: string, latest = CV_FILE_VERSION): CvFileResult {
+  const bad: CvFileResult = { ok: false, reason: "format" };
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return bad;
+  }
+  const header = CvFileHeader.safeParse(data);
+  if (!header.success) return bad;
+  if (header.data.version > latest) return { ok: false, reason: "newer" };
+  const cv = CvPatchable.safeParse(data);
+  return cv.success ? { ok: true, ...cv.data } : bad;
+}
+
 export type DatedItem = z.infer<typeof DatedItem>;
 export type SkillItem = z.infer<typeof SkillItem>;
 export type Section = z.infer<typeof Section>;

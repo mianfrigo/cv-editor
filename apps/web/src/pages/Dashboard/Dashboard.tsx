@@ -3,6 +3,7 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteOutline from "@mui/icons-material/DeleteOutlineOutlined";
 import GridViewOutlined from "@mui/icons-material/GridViewOutlined";
 import SearchIcon from "@mui/icons-material/Search";
+import UploadFileIcon from "@mui/icons-material/UploadFileOutlined";
 import {
   Alert,
   Box,
@@ -28,7 +29,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { PageFrame } from "../../components/common/PageFrame/PageFrame.tsx";
 import { TopBar } from "../../components/layout/TopBar/TopBar.tsx";
@@ -36,6 +37,17 @@ import { Window } from "../../components/layout/Window/Window.tsx";
 import { type ApiError, api } from "../../services/api.ts";
 import { dotted, tokens } from "../../styles/theme.ts";
 import type { Cv } from "../../types/api.types.ts";
+
+/** What to say when an import fails. Only the reader's own errors are worded for people. */
+function importProblem(error: Error) {
+  if (error.name === "CvPdfError") return error.message;
+  const { status } = error as ApiError;
+  if (status === 409) return "You have 20 CVs, the most an account can hold. Delete one to import.";
+  if (status === 400) {
+    return "The CV data in this PDF doesn't match the expected format, so it can't be imported.";
+  }
+  return "Could not import the CV. Please try again.";
+}
 
 export function Dashboard() {
   // Fetch the editor in the background so opening a CV does not wait for it.
@@ -49,6 +61,16 @@ export function Dashboard() {
   const cvs = useQuery({ queryKey: ["cvs"], queryFn: api.list });
   const create = useMutation({
     mutationFn: () => api.create("Untitled CV"),
+    onSuccess: (cv) => navigate(`/cv/${cv.id}`),
+  });
+  const picker = useRef<HTMLInputElement>(null);
+  const importPdf = useMutation({
+    mutationFn: async (file: File) => {
+      // The PDF library is only fetched by someone who imports.
+      const { readCvPdf } = await import("../../utils/cvPdf.ts");
+      const { title, doc } = await readCvPdf(file);
+      return api.create(title, doc);
+    },
     onSuccess: (cv) => navigate(`/cv/${cv.id}`),
   });
   const remove = useMutation({
@@ -121,6 +143,26 @@ export function Dashboard() {
               }}
             />
             <Button
+              variant="outlined"
+              startIcon={<UploadFileIcon />}
+              onClick={() => picker.current?.click()}
+              disabled={importPdf.isPending}
+            >
+              Import PDF
+            </Button>
+            <input
+              ref={picker}
+              type="file"
+              accept="application/pdf,.pdf"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                // So that picking the same file again is noticed.
+                e.target.value = "";
+                if (file) importPdf.mutate(file);
+              }}
+            />
+            <Button
               variant="contained"
               startIcon={<AddIcon />}
               onClick={() => create.mutate()}
@@ -131,6 +173,11 @@ export function Dashboard() {
           </Box>
 
           {cvs.error && <Alert severity="error">{cvs.error.message}</Alert>}
+          {importPdf.error && (
+            <Alert severity="error" onClose={() => importPdf.reset()} sx={{ mb: 3 }}>
+              {importProblem(importPdf.error)}
+            </Alert>
+          )}
           {create.error && (
             <Alert severity="error">
               {(create.error as ApiError).status === 409

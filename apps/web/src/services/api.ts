@@ -62,8 +62,9 @@ export const api = {
   ) => call<void>(`/api/admin/users/${id}/${action}`, { method: "POST" }),
   deleteUser: (id: string) => call<void>(`/api/admin/users/${id}`, { method: "DELETE" }),
   list: () => call<Cv[]>("/api/cvs"),
-  create: (title: string) =>
-    call<Cv>("/api/cvs", { method: "POST", body: JSON.stringify({ title }) }),
+  /** A new CV: with a document, an imported one; without, the starter. */
+  create: (title: string, doc?: CvDoc) =>
+    call<Cv>("/api/cvs", { method: "POST", body: JSON.stringify({ title, doc }) }),
   get: (id: string) => call<Cv>(`/api/cvs/${id}`),
   patch: (id: string, patch: unknown) =>
     call<Cv>(`/api/cvs/${id}`, {

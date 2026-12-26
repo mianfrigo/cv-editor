@@ -520,6 +520,9 @@ Environment variables (`.env.example`): `DATABASE_URL`, `SUPABASE_URL`, `VITE_SU
 - **Phones (under 600px):** the editor reflows the CV to one column with CSS that lives only in the web
   app (`reflowCss.ts`), so the PDF is unaffected. A new or changed template needs a look at 390px:
   anything it sizes for paper (header bands, timelines, filled headers) may need an entry there.
+- **Importing our own PDFs:** an export carries the CV as an attached file, `cv-editor.json`
+  (`packages/schema`). Bump `CV_FILE_VERSION` when `CvDoc` gains a field, or an older deployment drops
+  it silently, and keep version 1 files readable. PDFs re-saved by another tool may lose it.
 - **CSS preview:** the A4 iframe in the PDF preview uses `zoom: 0.75`, `flex: none` and
   `justify-content: safe center` so it doesn't shrink or clip on narrow screens.
 - **Turbo** may call a globally installed older `pnpm.cmd`; it works, but `corepack enable`
@@ -540,7 +543,8 @@ Environment variables (`.env.example`): `DATABASE_URL`, `SUPABASE_URL`, `VITE_SU
 4. Style controls: font choice, text/background colours (schema already supports them).
 5. Section management: add/remove/rename sections, drag-and-drop between main and side.
 6. More original templates.
-7. Resume import: upload PDF/DOCX → extract text → Claude structured output → `CvDoc`.
+7. Resume import from other apps: PDF/DOCX → extract text → Claude structured output → `CvDoc`.
+   (PDFs exported from this app already import, without AI: see D.7.)
 8. AI rate limiting and usage caps; "regenerate" and `exclude` for skill suggestions.
 9. Public share link and Word export.
 10. Deployment: choose a host (Fly.io / Railway / Render with the Playwright Docker image is the

@@ -1,11 +1,12 @@
 import { cvs, cvVersions, db } from "@cv/db";
 import { renderCv } from "@cv/render";
-import { CvPatchable, mergePatch, starterDoc } from "@cv/schema";
+import { CvDoc, CvPatchable, mergePatch, starterDoc } from "@cv/schema";
 import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { createFactory } from "hono/factory";
 import { z } from "zod";
 import { type AuthEnv, requireUser } from "../middleware/auth.ts";
+import { attachCv } from "../services/cvFile.ts";
 import { htmlToPdf, PdfBusyError } from "../services/pdf.ts";
 import { sanitizeDoc } from "../services/sanitize.ts";
 
@@ -83,9 +84,14 @@ export const cvRoutes = new Hono<AuthEnv>()
   .post(
     "/",
     defineHandler(async (c) => {
-      const body = (await c.req.json().catch(() => ({}))) as { title?: unknown };
+      const body = (await c.req.json().catch(() => ({}))) as { title?: unknown; doc?: unknown };
       const title =
         typeof body.title === "string" && body.title.trim() ? body.title.trim() : "Untitled CV";
+      // An imported CV arrives with its document, which is checked and cleaned like a save.
+      const imported = body.doc === undefined ? undefined : CvDoc.safeParse(body.doc);
+      if (imported && !imported.success) {
+        return c.json({ error: "invalid", issues: imported.error.issues }, 400);
+      }
       const row = await db.transaction(async (tx) => {
         // Simultaneous requests from one account take turns, so they cannot all pass the count.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${c.var.userId}))`);
@@ -99,7 +105,7 @@ export const cvRoutes = new Hono<AuthEnv>()
           .values({
             userId: c.var.userId,
             title: title.slice(0, 200),
-            doc: starterDoc(ownerOf(c.var)),
+            doc: imported ? sanitizeDoc(imported.data) : starterDoc(ownerOf(c.var)),
           })
           .returning();
         return made as Row;
@@ -215,9 +221,10 @@ export const cvRoutes = new Hono<AuthEnv>()
       try {
         const parsed = CvPatchable.safeParse(await c.req.json().catch(() => undefined));
         if (!parsed.success) return c.json({ error: "invalid", issues: parsed.error.issues }, 400);
-        const html = renderCv(sanitizeDoc(parsed.data.doc), parsed.data.title);
+        const doc = sanitizeDoc(parsed.data.doc);
         try {
-          const pdf = await htmlToPdf(html);
+          const printed = await htmlToPdf(renderCv(doc, parsed.data.title));
+          const pdf = await attachCv(printed, parsed.data.title, doc);
           return c.body(new Uint8Array(pdf), 200, {
             "Content-Type": "application/pdf",
             "Content-Disposition": `inline; filename="preview.pdf"`,

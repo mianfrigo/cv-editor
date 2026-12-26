@@ -79,7 +79,7 @@ apps/api/src/
 ├─ app.ts          Global middleware, route mounting, static web build.
 ├─ routes/         admin, ai, cvs, me: one Hono app each.
 ├─ middleware/     auth (requireUser, requireAdmin), ratelimit.
-├─ services/       accounts (Supabase admin), pdf, sanitize.
+├─ services/       accounts (Supabase admin), pdf, cvFile, sanitize.
 ├─ scripts/        seed, set-admin: run from the command line.
 └─ test/           Shared test helpers.
 ```
@@ -188,28 +188,28 @@ be undone.
 All routes except `/health` need a Supabase access token (`Authorization: Bearer`). Every CV query is scoped
 to the signed-in user. A suspended user gets 403 on every route; `/api/admin/*` needs the admin role.
 
-| Method | Path                                       | Body / result                                                              |
-| ------ | ------------------------------------------ | -------------------------------------------------------------------------- |
-| GET    | `/health`                                  | `{ ok: true }`                                                             |
-| GET    | `/api/cvs`                                 | `[{ id, title, updatedAt }]`                                               |
-| POST   | `/api/cvs`                                 | `{ title }` → new CV, its profile section filled from the account          |
-| GET    | `/api/cvs/:id`                             | `{ id, title, doc, updatedAt }`                                            |
-| PATCH  | `/api/cvs/:id`                             | JSON merge patch (RFC 7386) on `{ title, doc }`; result validated with zod |
-| DELETE | `/api/cvs/:id`                             | 204                                                                        |
-| GET    | `/api/cvs/:id/versions`                    | `[{ id, reason, createdAt }]`                                              |
-| POST   | `/api/cvs/:id/versions/:versionId/restore` | restored CV                                                                |
-| GET    | `/api/cvs/:id/pdf`                         | `application/pdf`                                                          |
-| POST   | `/api/ai/suggest`                          | `{ task, text, context? }` → streamed `text/plain`                         |
-| GET    | `/api/me`                                  | own details, email, role and whether setup is pending                      |
-| PATCH  | `/api/me`                                  | name, headline, phone, country, state, city, photo (`null` removes it)     |
-| GET    | `/api/admin/users`                         | every account with role, status, join and invite dates and number of CVs   |
-| POST   | `/api/me/setup`                            | name, headline and contact info; ends an invitee's setup                   |
-| POST   | `/api/admin/invitations`                   | `{ email }` → 204; Supabase emails the invitation                          |
-| POST   | `/api/admin/users/:id/resend-invitation`   | 204, only while setup is pending                                           |
-| POST   | `/api/admin/users/:id/suspend`             | 204                                                                        |
-| POST   | `/api/admin/users/:id/restore`             | 204                                                                        |
-| POST   | `/api/admin/users/:id/reset-password`      | 204; Supabase emails the link                                              |
-| DELETE | `/api/admin/users/:id`                     | 204                                                                        |
+| Method | Path                                       | Body / result                                                                  |
+| ------ | ------------------------------------------ | ------------------------------------------------------------------------------ |
+| GET    | `/health`                                  | `{ ok: true }`                                                                 |
+| GET    | `/api/cvs`                                 | `[{ id, title, updatedAt }]`                                                   |
+| POST   | `/api/cvs`                                 | `{ title, doc? }` → new CV: from `doc` (an import), or filled from the account |
+| GET    | `/api/cvs/:id`                             | `{ id, title, doc, updatedAt }`                                                |
+| PATCH  | `/api/cvs/:id`                             | JSON merge patch (RFC 7386) on `{ title, doc }`; result validated with zod     |
+| DELETE | `/api/cvs/:id`                             | 204                                                                            |
+| GET    | `/api/cvs/:id/versions`                    | `[{ id, reason, createdAt }]`                                                  |
+| POST   | `/api/cvs/:id/versions/:versionId/restore` | restored CV                                                                    |
+| POST   | `/api/cvs/:id/pdf`                         | `{ title, doc }` → `application/pdf`, with the CV attached                     |
+| POST   | `/api/ai/suggest`                          | `{ task, text, context? }` → streamed `text/plain`                             |
+| GET    | `/api/me`                                  | own details, email, role and whether setup is pending                          |
+| PATCH  | `/api/me`                                  | name, headline, phone, country, state, city, photo (`null` removes it)         |
+| GET    | `/api/admin/users`                         | every account with role, status, join and invite dates and number of CVs       |
+| POST   | `/api/me/setup`                            | name, headline and contact info; ends an invitee's setup                       |
+| POST   | `/api/admin/invitations`                   | `{ email }` → 204; Supabase emails the invitation                              |
+| POST   | `/api/admin/users/:id/resend-invitation`   | 204, only while setup is pending                                               |
+| POST   | `/api/admin/users/:id/suspend`             | 204                                                                            |
+| POST   | `/api/admin/users/:id/restore`             | 204                                                                            |
+| POST   | `/api/admin/users/:id/reset-password`      | 204; Supabase emails the link                                                  |
+| DELETE | `/api/admin/users/:id`                     | 204                                                                            |
 
 **Saving.** The editor sends only what changed, as a merge patch, one second after the
 user stops typing. Arrays are replaced whole (that is how merge patch works), which is
@@ -240,11 +240,14 @@ One streaming endpoint, `POST /api/ai/suggest`, with a fixed set of tasks:
 
 ## 7. PDF
 
-`GET /api/cvs/:id/pdf` renders the CV with `renderCv()`, loads it into Chromium with
+`POST /api/cvs/:id/pdf` renders the CV with `renderCv()`, loads it into Chromium with
 `page.setContent()` and returns `page.pdf({ preferCSSPageSize: true, printBackground: true })` (the document's `@page` rule sets the paper size).
 One browser is launched on first use and reused; each request gets its own page.
 The host needs Chromium (`pnpm --filter @cv/api exec playwright install --with-deps chromium`,
 or the Playwright Docker image).
+
+The finished PDF carries the CV as an attached file, `cv-editor.json`, which is what lets the app
+import it again (`services/cvFile.ts`).
 
 ## 8. CI pipeline (`.github/workflows/ci.yml`)
 
@@ -277,6 +280,7 @@ The app is one Node process (API + built web app) plus Postgres. Any of these wo
    AI suggestions, PDF, versions, CI.
 2. Template picker and style controls (accent colour, font) in the editor UI.
 3. Drag-and-drop section ordering between main column and sidebar.
-4. Import an existing CV (PDF/DOCX → text → Claude structured output → `CvDoc`).
+4. Import a CV from another app (PDF/DOCX → text → Claude structured output → `CvDoc`). Importing a
+   PDF exported from this app is done: the browser reads the CV attached to it.
 5. Public share link (read-only rendered HTML), Word export.
 6. Rate limits and usage caps on the AI endpoint.
