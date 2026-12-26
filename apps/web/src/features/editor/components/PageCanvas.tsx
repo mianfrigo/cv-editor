@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useWidth } from "../../../hooks/useWidth.ts";
 import { pagePx } from "../../../utils/pagePx.ts";
 import { cleanText, type FieldRef } from "../utils/fields.ts";
 import type { Target } from "./Controls.tsx";
@@ -133,9 +134,7 @@ export function PageCanvas(props: {
   /** Drawn over the page; gets a function that finds a target's rectangle in the page's own coordinates. */
   overlay?: (rectOf: (t: Target) => DOMRect | undefined) => ReactNode;
   ref?: Ref<CanvasHandle>;
-  /** A description was edited: its new html. */
-  onRich?: (ref: FieldRef, html: string) => void;
-  /** A plain field was typed in: its new text. */
+  /** A field was typed in: its new text, or new html for a description. */
   onField?: (ref: FieldRef, value: string) => void;
   /** Focus left a plain field. */
   onFieldBlur?: (ref: FieldRef) => void;
@@ -178,19 +177,9 @@ export function PageCanvas(props: {
   // Bumped whenever the page may have moved, so the overlay is drawn again at the new place.
   const [, moved] = useReducer((n: number) => n + 1, 0);
   const sized = useRef<HTMLDivElement>(null);
-  const box = useRef<HTMLDivElement>(null);
+  const [box, width] = useWidth();
   const host = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
   const [height, setHeight] = useState(PH);
-
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
-    setWidth(el.clientWidth);
-    return () => ro.disconnect();
-  }, []);
 
   // The page is as tall as its content, which changes with text, fonts and template.
   useLayoutEffect(() => {
@@ -257,6 +246,8 @@ export function PageCanvas(props: {
     const el = host.current;
     if (!el) return;
     const root = el.shadowRoot ?? el.attachShadow({ mode: "open" });
+    const listeners = new AbortController();
+    const { signal } = listeners;
     const on = <K extends keyof HTMLElementEventMap>(
       type: K,
       fn: (e: HTMLElementEventMap[K], t: HTMLElement, ref: FieldRef) => void,
@@ -266,8 +257,7 @@ export function PageCanvas(props: {
         const ref = t && plain(t) ? refOf(t) : undefined;
         if (t && ref) fn(e as HTMLElementEventMap[K], t as HTMLElement, ref);
       };
-      root.addEventListener(type, l);
-      return () => root.removeEventListener(type, l);
+      root.addEventListener(type, l, { signal });
     };
     const open = (e: Event) => {
       const h = (e.target as Element | null)?.closest?.<HTMLElement>("[data-rich]");
@@ -306,9 +296,9 @@ export function PageCanvas(props: {
       if (type)
         handlers.current.onAction?.({ type: type as PageAction["type"], section: target.section });
     };
-    root.addEventListener("pointermove", over);
-    root.addEventListener("focusin", pick);
-    root.addEventListener("click", pick);
+    root.addEventListener("pointermove", over, { signal });
+    root.addEventListener("focusin", pick, { signal });
+    root.addEventListener("click", pick, { signal });
     // A description that kept focus after Escape is opened again with Enter or Space.
     const reopen = (ev: Event) => {
       const e = ev as KeyboardEvent;
@@ -317,49 +307,39 @@ export function PageCanvas(props: {
         open(e);
       }
     };
-    root.addEventListener("focusin", open);
-    root.addEventListener("click", open);
-    root.addEventListener("keydown", reopen);
-    const offs = [
-      () => root.removeEventListener("pointermove", over),
-      () => root.removeEventListener("focusin", pick),
-      () => root.removeEventListener("click", pick),
-      () => root.removeEventListener("focusin", open),
-      () => root.removeEventListener("click", open),
-      () => root.removeEventListener("keydown", reopen),
-      on("input", (_, t, ref) => {
-        const value = cleanText(t.textContent ?? "");
-        if (!value) t.replaceChildren();
-        typing.current = true;
-        handlers.current.onField?.(ref, value);
-      }),
-      on("keydown", (e, t, ref) => {
-        const mod = e.ctrlKey || e.metaKey;
-        const k = e.key.toLowerCase();
-        if (mod && (k === "z" || k === "y")) {
-          e.preventDefault();
-          typing.current = false;
-          refocus.current = { ref, at: Date.now() };
-          if (k === "y" || e.shiftKey) handlers.current.onRedo?.();
-          else handlers.current.onUndo?.();
-        } else if (e.key === "Enter" || e.key === "Escape") {
-          e.preventDefault();
-          t.blur();
-        }
-      }),
-      on("paste", (e) => {
+    root.addEventListener("focusin", open, { signal });
+    root.addEventListener("click", open, { signal });
+    root.addEventListener("keydown", reopen, { signal });
+    on("input", (_, t, ref) => {
+      const value = cleanText(t.textContent ?? "");
+      if (!value) t.replaceChildren();
+      typing.current = true;
+      handlers.current.onField?.(ref, value);
+    });
+    on("keydown", (e, t, ref) => {
+      const mod = e.ctrlKey || e.metaKey;
+      const k = e.key.toLowerCase();
+      if (mod && (k === "z" || k === "y")) {
         e.preventDefault();
-        const text = cleanText(e.clipboardData?.getData("text/plain") ?? "");
-        if (text) document.execCommand("insertText", false, text);
-      }),
-      on("focusout", (_, __, ref) => {
         typing.current = false;
-        handlers.current.onFieldBlur?.(ref);
-      }),
-    ];
-    return () => {
-      for (const off of offs) off();
-    };
+        refocus.current = { ref, at: Date.now() };
+        if (k === "y" || e.shiftKey) handlers.current.onRedo?.();
+        else handlers.current.onUndo?.();
+      } else if (e.key === "Enter" || e.key === "Escape") {
+        e.preventDefault();
+        t.blur();
+      }
+    });
+    on("paste", (e) => {
+      e.preventDefault();
+      const text = cleanText(e.clipboardData?.getData("text/plain") ?? "");
+      if (text) document.execCommand("insertText", false, text);
+    });
+    on("focusout", (_, __, ref) => {
+      typing.current = false;
+      handlers.current.onFieldBlur?.(ref);
+    });
+    return () => listeners.abort();
   }, []);
 
   useEffect(() => mark(host.current?.shadowRoot, "selected", selected), [selected]);
@@ -461,7 +441,7 @@ export function PageCanvas(props: {
           label={rich.host.dataset.ph ?? "Description"}
           onChange={(html) => {
             richHtml.current.set(rich.host, html);
-            handlers.current.onRich?.(rich.ref, html);
+            handlers.current.onField?.(rich.ref, html);
           }}
           onClose={() => close(rich.host)}
           onLeave={(dir) => leave(rich.host, dir)}
