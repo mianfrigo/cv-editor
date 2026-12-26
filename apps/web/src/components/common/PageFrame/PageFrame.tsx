@@ -1,6 +1,6 @@
 import type { PageSize } from "@cv/schema";
 import { Box } from "@mui/material";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useWidth } from "../../../hooks/useWidth.ts";
 import { pagePx } from "../../../utils/pagePx.ts";
 
 /**
@@ -9,17 +9,7 @@ import { pagePx } from "../../../utils/pagePx.ts";
  */
 export function PageFrame(props: { html: string; title: string; size?: PageSize }) {
   const { w: PW, h: PH } = pagePx(props.size);
-  const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
-    setWidth(el.clientWidth);
-    return () => ro.disconnect();
-  }, []);
+  const [box, width] = useWidth();
 
   const scale = width ? Math.min(1, width / PW) : 0.5;
   return (

@@ -174,7 +174,6 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   const past = useRef<State[]>([]);
   const future = useRef<State[]>([]);
   const lastEdit = useRef(0);
-  const [, rerender] = useReducer((n: number) => n + 1, 0);
 
   const commit = (next: State) => {
     current.current = next;
@@ -189,7 +188,6 @@ function LoadedEditor({ cv }: { cv: Cv }) {
     lastEdit.current = now;
     future.current = [];
     commit(fn(current.current));
-    rerender();
   };
   const undo = () => {
     const prev = past.current.pop();
@@ -197,7 +195,6 @@ function LoadedEditor({ cv }: { cv: Cv }) {
     future.current.push(current.current);
     lastEdit.current = 0;
     commit(prev);
-    rerender();
   };
   const redo = () => {
     const next = future.current.pop();
@@ -205,7 +202,6 @@ function LoadedEditor({ cv }: { cv: Cv }) {
     past.current.push(current.current);
     lastEdit.current = 0;
     commit(next);
-    rerender();
   };
 
   // Autosave: one second after the last change, send only what changed.
@@ -357,7 +353,6 @@ function LoadedEditor({ cv }: { cv: Cv }) {
     past.current = [];
     future.current = [];
     commit(saved.current);
-    rerender();
     qc.invalidateQueries({ queryKey: ["versions", cv.id] });
   };
 
@@ -687,11 +682,6 @@ function LoadedEditor({ cv }: { cv: Cv }) {
                 onField={(ref, value) =>
                   edit((d) => {
                     writeField(d, ref, value);
-                  })
-                }
-                onRich={(ref, html) =>
-                  edit((d) => {
-                    writeField(d, ref, html);
                   })
                 }
                 onFieldBlur={(ref) => {

@@ -1,7 +1,8 @@
 import { renderParts } from "@cv/render";
 import type { CvDoc } from "@cv/schema";
 import { Box } from "@mui/material";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
+import { useWidth } from "../../../hooks/useWidth.ts";
 import { tokens } from "../../../styles/theme.ts";
 import { pagePx } from "../../../utils/pagePx.ts";
 
@@ -26,20 +27,10 @@ const FLASH = `@keyframes flash{0%,35%{background:#ffffff38;box-shadow:0 0 0 6px
  */
 export function LivePage({ doc, view }: { doc: CvDoc; view: View }) {
   const { w: PW, h: PH } = pagePx(doc.style.pageSize);
-  const box = useRef<HTMLDivElement>(null);
+  const [box, width] = useWidth();
   const host = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
   const parts = renderParts(doc, { shadow: true });
   const html = `<style>${parts.css}${FLASH}</style>${parts.body}`;
-
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
-    setWidth(el.clientWidth);
-    return () => ro.disconnect();
-  }, []);
 
   useLayoutEffect(() => {
     const el = host.current;
