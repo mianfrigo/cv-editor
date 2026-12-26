@@ -517,6 +517,9 @@ Environment variables (`.env.example`): `DATABASE_URL`, `SUPABASE_URL`, `VITE_SU
   - The page frame uses `overflow: clip`; `hidden` makes it a scroll container that swallows
     `scrollIntoView`.
   - Web unit tests run in Node without a DOM; the page behaviour was checked with Playwright scripts.
+- **Phones (under 600px):** the editor reflows the CV to one column with CSS that lives only in the web
+  app (`reflowCss.ts`), so the PDF is unaffected. A new or changed template needs a look at 390px:
+  anything it sizes for paper (header bands, timelines, filled headers) may need an entry there.
 - **CSS preview:** the A4 iframe in the PDF preview uses `zoom: 0.75`, `flex: none` and
   `justify-content: safe center` so it doesn't shrink or clip on narrow screens.
 - **Turbo** may call a globally installed older `pnpm.cmd`; it works, but `corepack enable`

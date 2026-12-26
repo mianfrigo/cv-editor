@@ -8,6 +8,7 @@ import {
   type Section,
 } from "@cv/schema";
 import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
+import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
 import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
 import HistoryIcon from "@mui/icons-material/History";
 import MenuIcon from "@mui/icons-material/Menu";
@@ -21,6 +22,7 @@ import {
   Avatar,
   Box,
   Button,
+  Drawer,
   Menu,
   MenuItem,
   Snackbar,
@@ -29,6 +31,8 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import type { Theme } from "@mui/material/styles";
+import useMediaQuery from "@mui/material/useMediaQuery";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -38,13 +42,25 @@ import { UserMenu } from "../../components/layout/UserMenu/UserMenu.tsx";
 import { Window } from "../../components/layout/Window/Window.tsx";
 import { AddSectionButton, type Preset } from "../../features/editor/components/AddSectionMenu.tsx";
 import { AiPopover } from "../../features/editor/components/AiPopover.tsx";
-import { Controls, type Target } from "../../features/editor/components/Controls.tsx";
+import {
+  actionsFor,
+  type ControlHandlers,
+  Controls,
+  type Target,
+} from "../../features/editor/components/Controls.tsx";
 import {
   type CanvasHandle,
   type PageAction,
   PageCanvas,
 } from "../../features/editor/components/PageCanvas.tsx";
+import {
+  PhoneActions,
+  PhonePreview,
+  PhoneToolbar,
+  PhoneTopBar,
+} from "../../features/editor/components/PhoneBars.tsx";
 import { LevelPopover, LinkPopover } from "../../features/editor/components/Popovers.tsx";
+import { reflowCss } from "../../features/editor/components/reflowCss.ts";
 import { SectionRail } from "../../features/editor/components/SectionRail.tsx";
 import { StylePanel } from "../../features/editor/components/StylePanel.tsx";
 import { VersionsPanel } from "../../features/editor/components/VersionsPanel.tsx";
@@ -65,6 +81,7 @@ import {
   removeEntry,
   setSkillLevel,
 } from "../../features/editor/utils/structure.ts";
+import { useVisibleBox } from "../../hooks/useVisibleBox.ts";
 import { api } from "../../services/api.ts";
 import { dotted, tokens } from "../../styles/theme.ts";
 import type { Cv } from "../../types/api.types.ts";
@@ -151,11 +168,15 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
-  // undefined = fit the width; `fit` is that scale, as last measured.
-  // Starts at 110%, except on narrower windows where that page would not fit.
-  const [zoom, setZoom] = useState<number | undefined>(() =>
-    window.innerWidth >= 1200 ? 1.1 : undefined,
-  );
+  // Phones get their own layout, with the page reflowed to one column.
+  const phone = useMediaQuery((t: Theme) => t.breakpoints.down("sm"), { noSsr: true });
+  const roomy = useMediaQuery((t: Theme) => t.breakpoints.up("lg"), { noSsr: true });
+  const visible = useVisibleBox();
+  const [sectionsOpen, setSectionsOpen] = useState(false);
+  // The zoom the user chose. Until then: 110%, or fit on windows where that page would not fit,
+  // following the window as it is resized. `fit` is the fitted scale, as last measured.
+  const [picked, setZoom] = useState<number | "fit">();
+  const zoom = picked === "fit" ? undefined : (picked ?? (roomy ? 1.1 : undefined));
   const [fit, setFit] = useState(0.78);
   const [navMenu, setNavMenu] = useState<HTMLElement | null>(null);
   // The one side panel that is open: the page style or the version history.
@@ -356,6 +377,37 @@ function LoadedEditor({ cv }: { cv: Cv }) {
     qc.invalidateQueries({ queryKey: ["versions", cv.id] });
   };
 
+  /** Where the section or entry under the pointer sits in its list, for the up and down buttons. */
+  const hoverColumn = [state.doc.layout.main, state.doc.layout.side].find((c) =>
+    c.includes(hover?.section ?? ""),
+  );
+  const hoverAt = hoverColumn?.indexOf(hover?.section ?? "") ?? -1;
+  const hoverSection = hover && state.doc.sections[hover.section];
+  const controls: ControlHandlers = {
+    moveSection: moveSec,
+    duplicateSection,
+    deleteSection,
+    moveEntry: (k, item, dir) =>
+      edit((d) => {
+        moveEntry(d, k, item, dir);
+      }),
+    removeEntry: (k, item) => {
+      setHover({ section: k });
+      edit((d) => {
+        removeEntry(d, k, item);
+      });
+    },
+    openLink: (anchor, k, item) => setPop({ kind: "link", section: k, item, anchor }),
+    openLevel: (anchor, k, item) => setPop({ kind: "level", section: k, item, anchor }),
+    openAi: (anchor, kind, k, item) => setAi({ kind, section: k, item, anchor }),
+    pickPhoto: () => photoInput.current?.click(),
+    removePhoto: () => setPhoto(undefined),
+  };
+  const placement = {
+    isFirst: hoverAt <= 0,
+    isLast: !hoverColumn || hoverAt === hoverColumn.length - 1,
+  };
+
   const paper = PAGE_SIZES[state.doc.style.pageSize ?? "a4"];
   const profile = Object.values(state.doc.sections).find((x) => x.type === "profile");
   const fullName = profile?.type === "profile" ? profile.fullName : "";
@@ -368,6 +420,292 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           "&:hover": { bgcolor: "primary.dark" },
         }
       : {};
+
+  const sheet = (
+    <>
+      <PageCanvas
+        parts={parts}
+        size={state.doc.style.pageSize}
+        zoom={zoom}
+        onFit={setFit}
+        ref={canvas}
+        selected={phone ? undefined : selectedKey}
+        hover={hover?.section}
+        onHover={(t) => {
+          // The box under a button needs that button to stay on screen.
+          if (!pop && !ai) setHover(t);
+        }}
+        onAction={act}
+        focusRequest={focus}
+        onSelect={setSelected}
+        reflow={phone ? reflowCss(template.id) : undefined}
+        hoverItem={hover?.item}
+        overlay={
+          phone
+            ? undefined
+            : (rectOf) => (
+                <Controls
+                  target={hover}
+                  rectOf={rectOf}
+                  section={hoverSection}
+                  {...placement}
+                  on={controls}
+                />
+              )
+        }
+        onField={(ref, value) =>
+          edit((d) => {
+            writeField(d, ref, value);
+          })
+        }
+        onFieldBlur={(ref) => {
+          // Links left empty are dropped once the user moves on, never while typing.
+          const s = current.current.doc.sections[ref.section];
+          if (ref.field.startsWith("link:") && s?.type === "profile" && s.links.some((l) => !l))
+            edit((d) => pruneLinks(d, ref.section));
+        }}
+        onUndo={undo}
+        onRedo={redo}
+      />
+      <AddSectionButton
+        onAdd={addSection}
+        sx={
+          phone
+            ? { display: "flex", width: "calc(100% - 40px)", mx: "auto", mb: 3 }
+            : { mt: 2, width: "100%" }
+        }
+      />
+      <input
+        ref={photoInput}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        hidden
+        onChange={(e) => {
+          void pickedPhoto(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      <LinkPopover
+        anchor={pop?.kind === "link" ? pop.anchor : null}
+        value={
+          pop
+            ? (readField(state.doc, {
+                section: pop.section,
+                item: pop.item,
+                field: "orgUrl",
+              }) ?? "")
+            : ""
+        }
+        onChange={(v) =>
+          pop &&
+          edit((d) => {
+            writeField(d, { section: pop.section, item: pop.item, field: "orgUrl" }, v);
+          })
+        }
+        onClose={() => {
+          setPop(undefined);
+          setHover(undefined);
+        }}
+      />
+      <LevelPopover
+        anchor={pop?.kind === "level" ? pop.anchor : null}
+        value={(() => {
+          const sec = pop && state.doc.sections[pop.section];
+          const it = sec?.type === "skills" ? sec.items.find((i) => i.id === pop?.item) : undefined;
+          return it?.level ?? 0;
+        })()}
+        onChange={(v) =>
+          pop &&
+          edit((d) => {
+            setSkillLevel(d, pop.section, pop.item, v);
+          })
+        }
+        onClose={() => {
+          setPop(undefined);
+          setHover(undefined);
+        }}
+      />
+      {ai && (
+        <AiPopover
+          anchor={ai.anchor}
+          kind={ai.kind}
+          section={ai.section}
+          item={ai.item}
+          doc={state.doc}
+          language={state.doc.language ?? "en"}
+          edit={edit}
+          onClose={() => {
+            setAi(undefined);
+            setHover(undefined);
+          }}
+        />
+      )}
+    </>
+  );
+  const panels = (
+    <>
+      {panel === "style" && (
+        <StylePanel
+          state={state}
+          onChangeTemplate={() => setPickerOpen(true)}
+          setStyle={(patch) =>
+            edit((d) => {
+              Object.assign(d.style, patch);
+            })
+          }
+          resetStyle={() =>
+            edit((d) => {
+              d.style = {};
+            })
+          }
+          onClose={() => setPanel(null)}
+        />
+      )}
+      {panel === "history" && (
+        <VersionsPanel
+          cvId={cv.id}
+          savedAt={savedAt}
+          onRestore={restore}
+          onClose={() => setPanel(null)}
+        />
+      )}
+    </>
+  );
+  const setLanguage = (code: string) =>
+    edit((d) => {
+      d.language = code as typeof d.language;
+    });
+  const statusText = `${status === "error" ? "Not saved" : status === "saving" ? "Saving…" : "Saved"}${
+    versions.data ? ` · Rev ${versions.data.length}` : ""
+  }`;
+  const dialogs = (
+    <>
+      <Suspense fallback={null}>
+        <TemplatePicker
+          open={pickerOpen}
+          doc={state.doc}
+          onClose={() => setPickerOpen(false)}
+          onPick={(id) => {
+            edit((d) => {
+              d.template = id;
+            });
+            setPickerOpen(false);
+          }}
+        />
+      </Suspense>
+      {phone ? (
+        // Phones cannot show a PDF inside a page, so they get the page itself.
+        <PhonePreview open={previewOpen} doc={state.doc} onClose={() => setPreviewOpen(false)} />
+      ) : (
+        <Suspense fallback={null}>
+          <PdfPreview
+            open={previewOpen}
+            id={cv.id}
+            title={state.title}
+            doc={state.doc}
+            onClose={() => setPreviewOpen(false)}
+          />
+        </Suspense>
+      )}
+      <Snackbar open={!!error} autoHideDuration={6000} onClose={() => setError("")}>
+        <Alert severity="error" onClose={() => setError("")}>
+          {error}
+        </Alert>
+      </Snackbar>
+    </>
+  );
+
+  if (phone) {
+    const actions =
+      hover && hoverSection
+        ? actionsFor({ target: hover, section: hoverSection, ...placement, on: controls })
+        : undefined;
+    const done = () => {
+      // The page's fields live in a shadow root, so ask it which one has the cursor.
+      let at = document.activeElement;
+      while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+      (at as HTMLElement | null)?.blur();
+      setHover(undefined);
+    };
+    return (
+      <Box
+        sx={{
+          position: "fixed",
+          left: 0,
+          right: 0,
+          top: visible?.top ?? 0,
+          height: visible?.height ?? "100dvh",
+          display: "flex",
+          flexDirection: "column",
+          bgcolor: "background.paper",
+        }}
+      >
+        <PhoneTopBar
+          title={state.title}
+          onTitle={(title) => update((s) => ({ ...s, title }))}
+          status={statusText}
+          failed={status === "error"}
+          exporting={exporting}
+          onExport={exportPdf}
+          onBack={() => navigate("/")}
+          template={template.name}
+          onTemplate={() => setPickerOpen(true)}
+          onHistory={() => setPanel("history")}
+          language={state.doc.language ?? "en"}
+          onLanguage={setLanguage}
+        />
+        <Box component="section" aria-label="Page" sx={{ flex: 1, minHeight: 0, overflow: "auto" }}>
+          {sheet}
+        </Box>
+        {actions ? (
+          <PhoneActions
+            // An entry's buttons when one is picked, else its section's.
+            actions={actions.entry.length ? actions.entry : actions.section}
+            ai={actions.ai}
+            aiIcon={<AutoAwesomeOutlined />}
+            onAi={(anchor) => {
+              if (actions.ai && hover)
+                controls.openAi(anchor, actions.ai.kind, hover.section, actions.ai.item);
+            }}
+            onDone={done}
+          />
+        ) : (
+          <PhoneToolbar
+            canUndo={past.current.length > 0}
+            canRedo={future.current.length > 0}
+            onUndo={undo}
+            onRedo={redo}
+            onSections={() => setSectionsOpen(true)}
+            onDesign={() => setPanel("style")}
+            onPreview={() => setPreviewOpen(true)}
+          />
+        )}
+        <Drawer anchor="bottom" open={sectionsOpen} onClose={() => setSectionsOpen(false)}>
+          <SectionRail
+            items={items}
+            selected={selectedKey}
+            onSelect={(key) => {
+              setSectionsOpen(false);
+              pick(key);
+            }}
+            onAdd={(preset) => {
+              setSectionsOpen(false);
+              addSection(preset);
+            }}
+          />
+        </Drawer>
+        <Drawer
+          anchor="bottom"
+          open={!!panel}
+          onClose={() => setPanel(null)}
+          slotProps={{ paper: { sx: { height: "75dvh", "& > aside": { flex: 1 } } } }}
+        >
+          {panels}
+        </Drawer>
+        {dialogs}
+      </Box>
+    );
+  }
 
   return (
     <Window sx={{ display: "grid", gridTemplateRows: { md: "68px 30px 1fr" } }}>
@@ -460,19 +798,6 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           >
             {template.name} template
           </Button>
-          <Suspense fallback={null}>
-            <TemplatePicker
-              open={pickerOpen}
-              doc={state.doc}
-              onClose={() => setPickerOpen(false)}
-              onPick={(id) => {
-                edit((d) => {
-                  d.template = id;
-                });
-                setPickerOpen(false);
-              }}
-            />
-          </Suspense>
           <Button
             variant="outlined"
             color="secondary"
@@ -482,24 +807,11 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           >
             Preview
           </Button>
-          <Suspense fallback={null}>
-            <PdfPreview
-              open={previewOpen}
-              id={cv.id}
-              title={state.title}
-              doc={state.doc}
-              onClose={() => setPreviewOpen(false)}
-            />
-          </Suspense>
           <TextField
             select
             label="Language"
             value={state.doc.language ?? "en"}
-            onChange={(e) =>
-              edit((d) => {
-                d.language = e.target.value as typeof d.language;
-              })
-            }
+            onChange={(e) => setLanguage(e.target.value)}
             sx={{ width: 150 }}
           >
             {LANGUAGES.map((l) => (
@@ -517,11 +829,6 @@ function LoadedEditor({ cv }: { cv: Cv }) {
           >
             Export PDF
           </Button>
-          <Snackbar open={!!error} autoHideDuration={6000} onClose={() => setError("")}>
-            <Alert severity="error" onClose={() => setError("")}>
-              {error}
-            </Alert>
-          </Snackbar>
           <UserMenu />
         </Toolbar>
       </AppBar>
@@ -558,8 +865,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
             variant="caption"
             sx={{ fontWeight: 700, color: status === "error" ? "error.main" : "success.main" }}
           >
-            {status === "error" ? "Not saved" : status === "saving" ? "Saving…" : "Saved"}
-            {versions.data ? ` · Rev ${versions.data.length}` : ""}
+            {statusText}
           </Typography>
         </Box>
         <Box
@@ -626,179 +932,19 @@ function LoadedEditor({ cv }: { cv: Cv }) {
                   </Box>
                 </Typography>
               </Box>
-              <PageCanvas
-                parts={parts}
-                size={state.doc.style.pageSize}
-                zoom={zoom}
-                onFit={setFit}
-                ref={canvas}
-                selected={selectedKey}
-                hover={hover?.section}
-                onHover={(t) => {
-                  // The box under a button needs that button to stay on screen.
-                  if (!pop && !ai) setHover(t);
-                }}
-                onAction={act}
-                focusRequest={focus}
-                onSelect={setSelected}
-                overlay={(rectOf) => {
-                  const col = [state.doc.layout.main, state.doc.layout.side].find((c) =>
-                    c.includes(hover?.section ?? ""),
-                  );
-                  const at = col?.indexOf(hover?.section ?? "") ?? -1;
-                  return (
-                    <Controls
-                      target={hover}
-                      rectOf={rectOf}
-                      section={hover && state.doc.sections[hover.section]}
-                      isFirst={at <= 0}
-                      isLast={!col || at === col.length - 1}
-                      on={{
-                        moveSection: moveSec,
-                        duplicateSection,
-                        deleteSection,
-                        moveEntry: (k, item, dir) =>
-                          edit((d) => {
-                            moveEntry(d, k, item, dir);
-                          }),
-                        removeEntry: (k, item) => {
-                          setHover({ section: k });
-                          edit((d) => {
-                            removeEntry(d, k, item);
-                          });
-                        },
-                        openLink: (anchor, k, item) =>
-                          setPop({ kind: "link", section: k, item, anchor }),
-                        openLevel: (anchor, k, item) =>
-                          setPop({ kind: "level", section: k, item, anchor }),
-                        openAi: (anchor, kind, k, item) =>
-                          setAi({ kind, section: k, item, anchor }),
-                        pickPhoto: () => photoInput.current?.click(),
-                        removePhoto: () => setPhoto(undefined),
-                      }}
-                    />
-                  );
-                }}
-                onField={(ref, value) =>
-                  edit((d) => {
-                    writeField(d, ref, value);
-                  })
-                }
-                onFieldBlur={(ref) => {
-                  // Links left empty are dropped once the user moves on, never while typing.
-                  const s = current.current.doc.sections[ref.section];
-                  if (
-                    ref.field.startsWith("link:") &&
-                    s?.type === "profile" &&
-                    s.links.some((l) => !l)
-                  )
-                    edit((d) => pruneLinks(d, ref.section));
-                }}
-                onUndo={undo}
-                onRedo={redo}
-              />
-              <AddSectionButton onAdd={addSection} sx={{ mt: 2, width: "100%" }} />
-              <input
-                ref={photoInput}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                hidden
-                onChange={(e) => {
-                  void pickedPhoto(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-              <LinkPopover
-                anchor={pop?.kind === "link" ? pop.anchor : null}
-                value={
-                  pop
-                    ? (readField(state.doc, {
-                        section: pop.section,
-                        item: pop.item,
-                        field: "orgUrl",
-                      }) ?? "")
-                    : ""
-                }
-                onChange={(v) =>
-                  pop &&
-                  edit((d) => {
-                    writeField(d, { section: pop.section, item: pop.item, field: "orgUrl" }, v);
-                  })
-                }
-                onClose={() => {
-                  setPop(undefined);
-                  setHover(undefined);
-                }}
-              />
-              <LevelPopover
-                anchor={pop?.kind === "level" ? pop.anchor : null}
-                value={(() => {
-                  const sec = pop && state.doc.sections[pop.section];
-                  const it =
-                    sec?.type === "skills" ? sec.items.find((i) => i.id === pop?.item) : undefined;
-                  return it?.level ?? 0;
-                })()}
-                onChange={(v) =>
-                  pop &&
-                  edit((d) => {
-                    setSkillLevel(d, pop.section, pop.item, v);
-                  })
-                }
-                onClose={() => {
-                  setPop(undefined);
-                  setHover(undefined);
-                }}
-              />
-              {ai && (
-                <AiPopover
-                  anchor={ai.anchor}
-                  kind={ai.kind}
-                  section={ai.section}
-                  item={ai.item}
-                  doc={state.doc}
-                  language={state.doc.language ?? "en"}
-                  edit={edit}
-                  onClose={() => {
-                    setAi(undefined);
-                    setHover(undefined);
-                  }}
-                />
-              )}
+              {sheet}
             </Box>
           </Box>
           <ZoomBar
             value={zoom ?? fit}
             fitted={zoom === undefined}
             onStep={(dir) => setZoom(stepZoom(zoom ?? fit, dir))}
-            onFit={() => setZoom(undefined)}
+            onFit={() => setZoom("fit")}
           />
         </Box>
-        {panel === "style" && (
-          <StylePanel
-            state={state}
-            onChangeTemplate={() => setPickerOpen(true)}
-            setStyle={(patch) =>
-              edit((d) => {
-                Object.assign(d.style, patch);
-              })
-            }
-            resetStyle={() =>
-              edit((d) => {
-                d.style = {};
-              })
-            }
-            onClose={() => setPanel(null)}
-          />
-        )}
-        {panel === "history" && (
-          <VersionsPanel
-            cvId={cv.id}
-            savedAt={savedAt}
-            onRestore={restore}
-            onClose={() => setPanel(null)}
-          />
-        )}
+        {panels}
       </Box>
+      {dialogs}
     </Window>
   );
 }
