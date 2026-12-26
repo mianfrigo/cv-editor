@@ -581,7 +581,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
         sx={{
           display: "grid",
           gridTemplateColumns: {
-            xs: "1fr",
+            xs: "minmax(0,1fr)",
             lg: panel ? "200px minmax(0,1fr) 420px" : "200px minmax(0,1fr)",
           },
           minHeight: 0,

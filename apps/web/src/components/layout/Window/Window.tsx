@@ -11,6 +11,8 @@ export function Window({ children, sx }: { children: ReactNode; sx?: SxProps<The
       sx={[
         {
           overflow: "hidden",
+          // A grid column is otherwise as wide as its widest child, and what sticks out is cut off.
+          gridTemplateColumns: "minmax(0, 1fr)",
           height: { xs: "auto", md: "100vh" },
           minHeight: { xs: "100vh", md: 0 },
         },
