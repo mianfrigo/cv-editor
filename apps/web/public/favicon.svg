@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+  <title>CV Editor</title>
+  <circle cx="32" cy="32" r="32" fill="#0a2f78"/>
+  <path stroke="#fff" d="M28.8 26.2A11 11 0 1 0 28.8 41.8"/>
+  <path stroke="#66adff" d="M35 24L42 44.5L54 16"/>
+</svg>
