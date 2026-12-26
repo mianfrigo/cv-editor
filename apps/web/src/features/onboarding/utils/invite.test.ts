@@ -14,8 +14,10 @@ test("what the page shows", () => {
   expect(inviteScreen({ ...s, token: true })).toBe("accept");
   expect(inviteScreen({ ...s, token: true, expired: true })).toBe("expired");
   expect(inviteScreen(s)).toBe("login");
-  // Signed in already: the link is not used, whoever's account this is.
-  expect(inviteScreen({ ...s, token: true, session: true })).toBe("other-account");
+  // Signed in already: the link is ignored, and only unfinished setup keeps them on this page.
+  expect(inviteScreen({ ...s, token: true, session: true })).toBe("loading");
+  expect(inviteScreen({ ...s, token: true, session: true, setupPending: false })).toBe("home");
+  expect(inviteScreen({ ...s, token: true, session: true, setupPending: true })).toBe("setup");
   expect(inviteScreen({ ...s, session: true })).toBe("loading");
   expect(inviteScreen({ ...s, session: true, setupPending: true })).toBe("setup");
   expect(inviteScreen({ ...s, session: true, setupPending: false })).toBe("home");

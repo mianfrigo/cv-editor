@@ -4,8 +4,7 @@ export function inviteToken(hash: string): string | null {
   return params.get("type") === "invite" ? params.get("token_hash") || null : null;
 }
 
-export type Screen =
-  "loading" | "accept" | "other-account" | "setup" | "expired" | "home" | "login";
+export type Screen = "loading" | "accept" | "setup" | "expired" | "home" | "login";
 
 export function inviteScreen(s: {
   token: boolean;
@@ -17,7 +16,6 @@ export function inviteScreen(s: {
   if (s.session === undefined) return "loading";
   if (s.session) {
     // A link is never used over a session that is already there, whoever's it is.
-    if (s.token) return "other-account";
     if (s.setupPending === undefined) return "loading";
     return s.setupPending ? "setup" : "home";
   }

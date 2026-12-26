@@ -2,9 +2,11 @@ import { renderCv } from "@cv/render";
 import { starterDoc } from "@cv/schema";
 import { Alert, Box, Button, Paper, Stack, TextField, Typography } from "@mui/material";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
+import { Loading } from "../../components/common/Loading/Loading.tsx";
 import { PageFrame } from "../../components/common/PageFrame/PageFrame.tsx";
 import { Window } from "../../components/layout/Window/Window.tsx";
+import { useSession } from "../../hooks/useSession.ts";
 import { supabase } from "../../services/supabase.ts";
 import { tokens } from "../../styles/theme.ts";
 
@@ -15,7 +17,7 @@ export function Login() {
   useEffect(() => {
     void import("../Dashboard/Dashboard.tsx");
   }, []);
-  const navigate = useNavigate();
+  const session = useSession();
   const [params] = useSearchParams();
   const [error, setError] = useState(params.has("suspended") ? SUSPENDED : "");
   const [notice, setNotice] = useState("");
@@ -32,7 +34,6 @@ export function Login() {
     setNotice("");
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) setError(error.code === "user_banned" ? SUSPENDED : error.message);
-    else navigate("/");
     setBusy(false);
   }
 
@@ -52,6 +53,10 @@ export function Login() {
     else setNotice("If that address has an account, a reset email is on its way.");
     setBusy(false);
   }
+
+  // Signed in, whether already or just now: there is nothing to do here.
+  if (session === undefined) return <Loading />;
+  if (session) return <Navigate to="/" replace />;
 
   return (
     <Window sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" } }}>
