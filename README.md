@@ -137,7 +137,9 @@ into the web app). Add the production URL to Authentication > URL Configuration.
 service. Before the first deploy, set `region` in `render.yaml` to the one closest to your Supabase
 project.
 
-1. Run `pnpm db:migrate` against the Supabase database. The container never migrates.
+1. Nothing to run by hand: the container applies pending migrations every time it starts, before the
+   server does. If one fails, the deploy fails and the previous one keeps serving, so a migration must
+   also work with the code of the deploy before it (add columns first, remove them a release later).
 2. In Render, choose **New > Blueprint** and connect the repository.
 3. Enter the values it asks for. `APP_URL` is the service's `https://<name>.onrender.com` address,
    and `VITE_SUPABASE_URL` is the same as `SUPABASE_URL`. For `DATABASE_URL` use Supabase's
