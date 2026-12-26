@@ -30,21 +30,13 @@ export function Setup({ user, me }: { user: User; me: Me }) {
     mutationFn: api.setup,
     onSuccess: (saved) => queryClient.setQueryData(["me"], saved),
   });
-  const name = `${details.firstName} ${details.lastName}`.trim();
-
   return (
     <Shell
-      title="Set up your account"
-      subtitle={email}
       current={step - 1}
-      steps={[
-        { label: "Password", note: step > 1 ? "Set" : undefined },
-        {
-          label: "Name and headline",
-          note: step > 2 ? [name, details.headline.trim()].filter(Boolean).join(", ") : undefined,
-        },
-        { label: "Contact info", note: "Optional" },
-      ]}
+      steps={["Password", "Name and headline", "Contact info"]}
+      view={step === 1 ? "whole" : "top"}
+      details={details}
+      email={email}
     >
       {step === 1 && <PasswordStep email={email} onDone={() => setStep(2)} />}
       {step === 2 && <NameStep details={details} set={set} onDone={() => setStep(3)} />}
