@@ -1,10 +1,10 @@
 import type { ProfileSetup } from "@cv/schema";
-import { Box, Typography } from "@mui/material";
+import { Box } from "@mui/material";
 import type { Theme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import type { ReactNode } from "react";
+import { Logo } from "../../../components/common/Logo/Logo.tsx";
 import { Window } from "../../../components/layout/Window/Window.tsx";
-import { tokens } from "../../../styles/theme.ts";
 import { previewDoc } from "../utils/preview.ts";
 import { LivePage, type View } from "./LivePage.tsx";
 
@@ -42,9 +42,9 @@ export function Shell({
           py: { xs: 2.5, md: 3.5 },
         }}
       >
-        <Typography sx={{ fontWeight: 800, fontSize: 17, color: tokens.navy }}>
-          CV Editor
-        </Typography>
+        <Box>
+          <Logo />
+        </Box>
         <Box sx={{ my: "auto", py: 4, width: 1, maxWidth: 420, alignSelf: "center" }}>
           {steps && (
             <Box

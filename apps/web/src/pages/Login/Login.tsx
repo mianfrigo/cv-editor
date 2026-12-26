@@ -4,6 +4,7 @@ import useMediaQuery from "@mui/material/useMediaQuery";
 import { type FormEvent, useEffect, useState } from "react";
 import { Navigate, useSearchParams } from "react-router";
 import { Loading } from "../../components/common/Loading/Loading.tsx";
+import { Logo } from "../../components/common/Logo/Logo.tsx";
 import { Window } from "../../components/layout/Window/Window.tsx";
 import { PageWall } from "../../features/login/components/PageWall.tsx";
 import { useSession } from "../../hooks/useSession.ts";
@@ -64,6 +65,9 @@ export function Login() {
 
       <Box sx={{ display: "grid", placeItems: "center", p: 3 }}>
         <Stack component="form" onSubmit={submit} spacing={2} sx={{ width: "100%", maxWidth: 340 }}>
+          <Box sx={{ pb: 2 }}>
+            <Logo size={24} />
+          </Box>
           <Typography variant="h1" component="h1">
             Sign in
           </Typography>
