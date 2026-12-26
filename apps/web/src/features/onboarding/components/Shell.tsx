@@ -1,124 +1,106 @@
-import CheckIcon from "@mui/icons-material/Check";
+import type { ProfileSetup } from "@cv/schema";
 import { Box, Typography } from "@mui/material";
+import type { Theme } from "@mui/material/styles";
+import useMediaQuery from "@mui/material/useMediaQuery";
 import type { ReactNode } from "react";
 import { Window } from "../../../components/layout/Window/Window.tsx";
-import { dotted, tokens } from "../../../styles/theme.ts";
+import { tokens } from "../../../styles/theme.ts";
+import { previewDoc } from "../utils/preview.ts";
+import { LivePage, type View } from "./LivePage.tsx";
 
-export type Step = { label: string; note?: string };
+const STILL = "@media (prefers-reduced-motion: reduce)";
 
-/** Navy panel beside the work. On a narrow screen it shrinks to a bar with the progress. */
+/** The work on the left, the person's page on the right. A narrow screen shows the work alone. */
 export function Shell({
-  title,
-  subtitle,
   steps,
   current = 0,
+  view,
+  details = {},
+  email = "",
   children,
 }: {
-  title: string;
-  subtitle: string;
-  steps?: Step[];
+  steps?: string[];
   /** Index of the step being filled in. */
   current?: number;
+  view: View;
+  details?: Partial<ProfileSetup>;
+  email?: string;
   children: ReactNode;
 }) {
+  const wide = useMediaQuery((theme: Theme) => theme.breakpoints.up("md"), { noSsr: true });
+
   return (
     <Window
-      sx={{
-        display: "grid",
-        gridTemplateColumns: { xs: "1fr", md: "420px 1fr" },
-        gridTemplateRows: { xs: "auto 1fr", md: "1fr" },
-      }}
+      sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(440px, 42%) 1fr" } }}
     >
       <Box
         sx={{
           display: "flex",
           flexDirection: "column",
           overflow: "auto",
-          bgcolor: tokens.navy,
-          color: "#fff",
           px: { xs: 2.5, md: 6 },
-          py: { xs: 2, md: 7 },
+          py: { xs: 2.5, md: 3.5 },
         }}
       >
-        <Typography sx={{ fontWeight: 800, fontSize: 17 }}>CV Editor</Typography>
-        <Box sx={{ display: { xs: "none", md: "block" }, mt: "auto" }}>
-          <Typography variant="h1" component="p" sx={{ fontSize: 32, lineHeight: 1.2 }}>
-            {title}
-          </Typography>
-          <Typography sx={{ color: "#bcd0f3", mt: 1.25, overflowWrap: "anywhere" }}>
-            {subtitle}
-          </Typography>
+        <Typography sx={{ fontWeight: 800, fontSize: 17, color: tokens.navy }}>
+          CV Editor
+        </Typography>
+        <Box sx={{ my: "auto", py: 4, width: 1, maxWidth: 420, alignSelf: "center" }}>
           {steps && (
-            <Box component="ol" sx={{ listStyle: "none", m: 0, mt: 4, p: 0 }}>
-              {steps.map((step, i) => (
+            <Box
+              component="ol"
+              aria-label="Setup progress"
+              sx={{ listStyle: "none", display: "flex", gap: 1, m: 0, mb: 4, p: 0 }}
+            >
+              {steps.map((label, i) => (
                 <Box
                   component="li"
-                  key={step.label}
+                  key={label}
                   aria-current={i === current ? "step" : undefined}
-                  sx={{ display: "flex", gap: 1.75, pb: 2.75 }}
+                  sx={{
+                    flex: 1,
+                    position: "relative",
+                    pt: 1.5,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    color: i <= current ? "text.primary" : "text.secondary",
+                    "&::before, &::after": {
+                      content: '""',
+                      position: "absolute",
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: 4,
+                      borderRadius: 2,
+                      bgcolor: "#e3e9f3",
+                    },
+                    "&::after": {
+                      bgcolor: "primary.main",
+                      scale: i <= current ? "1 1" : "0 1",
+                      transformOrigin: "left",
+                      transition: "scale .7s cubic-bezier(.16,1,.3,1)",
+                      [STILL]: { transition: "none" },
+                    },
+                  }}
                 >
-                  <Box
-                    sx={{
-                      width: 28,
-                      height: 28,
-                      flex: "none",
-                      borderRadius: "50%",
-                      display: "grid",
-                      placeItems: "center",
-                      fontSize: 12,
-                      fontWeight: 700,
-                      border: "1px solid rgba(255,255,255,.35)",
-                      ...(i < current && { bgcolor: "primary.dark", borderColor: "primary.dark" }),
-                      ...(i === current && {
-                        bgcolor: "#fff",
-                        borderColor: "#fff",
-                        color: tokens.navy,
-                      }),
-                    }}
-                  >
-                    {i < current ? <CheckIcon sx={{ fontSize: 16 }} /> : i + 1}
-                  </Box>
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography sx={{ fontWeight: 700, lineHeight: "28px" }}>
-                      {step.label}
-                    </Typography>
-                    {step.note && (
-                      <Typography sx={{ fontSize: 12, color: "#bcd0f3", overflowWrap: "anywhere" }}>
-                        {step.note}
-                      </Typography>
-                    )}
-                  </Box>
+                  {label}
                 </Box>
               ))}
             </Box>
           )}
-        </Box>
-        {steps && (
           <Box
-            role="progressbar"
-            aria-label="Setup progress"
-            aria-valuemin={1}
-            aria-valuemax={steps.length}
-            aria-valuenow={current + 1}
-            sx={{ display: { xs: "flex", md: "none" }, gap: 0.75, mt: 1.5 }}
+            key={current}
+            sx={{
+              animation: "onboarding-rise .5s cubic-bezier(.16,1,.3,1) both",
+              "@keyframes onboarding-rise": { from: { opacity: 0, translate: "0 14px" } },
+              [STILL]: { animation: "none" },
+            }}
           >
-            {steps.map((step, i) => (
-              <Box
-                key={step.label}
-                sx={{
-                  flex: 1,
-                  height: 4,
-                  borderRadius: 2,
-                  bgcolor: i <= current ? "#fff" : "rgba(255,255,255,.25)",
-                }}
-              />
-            ))}
+            {children}
           </Box>
-        )}
+        </Box>
       </Box>
-      <Box sx={[{ overflow: "auto", display: "grid", placeItems: "center", p: 3 }, dotted]}>
-        <Box sx={{ width: "100%", maxWidth: 420 }}>{children}</Box>
-      </Box>
+      {wide && <LivePage doc={previewDoc(details, email)} view={view} />}
     </Window>
   );
 }

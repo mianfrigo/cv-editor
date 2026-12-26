@@ -14,11 +14,6 @@ import { signOutHere } from "../../services/api.ts";
 import { supabase } from "../../services/supabase.ts";
 import { dotted, tokens } from "../../styles/theme.ts";
 
-const PITCH = {
-  title: "Your CV, exactly as it prints.",
-  subtitle: "Write on one side, see the A4 page on the other.",
-};
-
 const mark = {
   width: 48,
   height: 48,
@@ -68,7 +63,7 @@ export function AcceptInvite() {
 
   if (screen === "accept" && token)
     return (
-      <Shell {...PITCH}>
+      <Shell view="tilted">
         <Stack spacing={2}>
           <Box sx={{ ...mark, bgcolor: tokens.tint, color: "primary.dark" }}>
             <MailIcon />
@@ -97,8 +92,8 @@ export function AcceptInvite() {
 
   if (screen === "expired")
     return (
-      <Window sx={[{ display: "grid", placeItems: "center", p: 3 }, dotted]}>
-        <Stack spacing={2} sx={{ width: "100%", maxWidth: 400 }}>
+      <Shell view="faded">
+        <Stack spacing={2}>
           <Box sx={{ ...mark, bgcolor: "#fdf1d8", color: "#8a5300" }}>
             <ScheduleIcon />
           </Box>
@@ -116,7 +111,7 @@ export function AcceptInvite() {
             Go to sign in
           </Button>
         </Stack>
-      </Window>
+      </Shell>
     );
 
   if (me.isError)
