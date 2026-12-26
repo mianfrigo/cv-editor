@@ -17,6 +17,8 @@ export function UserMenu() {
     <>
       <IconButton aria-label="Account" onClick={(e) => setAnchor(e.currentTarget)} sx={{ p: 0.5 }}>
         <Avatar
+          src={me.data?.photo ?? undefined}
+          alt=""
           sx={{
             width: 34,
             height: 34,
