@@ -77,7 +77,7 @@ export function SectionRail(props: {
               sx={{
                 display: "block",
                 textAlign: "left",
-                borderRadius: 3,
+                borderRadius: "12px",
                 flex: "none",
                 width: { xs: 132, lg: "100%" },
               }}
@@ -89,7 +89,7 @@ export function SectionRail(props: {
                   p: 1.5,
                   overflow: "hidden",
                   bgcolor: "#fff",
-                  borderRadius: 3,
+                  borderRadius: "12px",
                   border: "1.5px solid",
                   borderColor: on ? "primary.main" : "divider",
                   boxShadow: on ? `0 0 0 3px ${tokens.tint}` : "none",
