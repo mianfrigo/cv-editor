@@ -174,6 +174,8 @@ owner (which bypasses RLS) and scopes every query to the verified user id itself
   the account with `setup_pending` set. The link opens `/accept-invite`, which verifies it only when a
   button is pressed, then collects a password, name and contact info. `setup_pending` sends the web app
   there until that is done; it does not block other routes.
+- Signed in, `/login` and `/accept-invite` go to the CV list, and an invitation link opened then is
+  not used. The exception is an account still in setup, which `/accept-invite` keeps for the steps.
 - Supabase will not invite a confirmed account again, so resending to someone who accepted but did not
   finish replaces the account, and is refused if it holds a CV.
 

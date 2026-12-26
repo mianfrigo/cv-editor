@@ -38,7 +38,7 @@ export function AcceptInvite() {
   const [accepting, setAccepting] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const me = useMe(Boolean(session) && !token && !accepting);
+  const me = useMe(Boolean(session) && !accepting);
 
   async function accept(token_hash: string) {
     setAccepting(true);
@@ -91,27 +91,6 @@ export function AcceptInvite() {
           <Typography variant="body2" color="text.secondary">
             Invitation links work once and last 24 hours.
           </Typography>
-        </Stack>
-      </Shell>
-    );
-
-  if (screen === "other-account")
-    return (
-      <Shell {...PITCH}>
-        <Stack spacing={2}>
-          <Typography variant="h1" component="h1">
-            You’re already signed in
-          </Typography>
-          <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
-            You’re signed in as {session?.user.email}. Already accepted this invitation? Continue to
-            the app. To use this link for another account, sign out first.
-          </Typography>
-          <Button component={Link} to="/" variant="contained" size="large">
-            Continue to the app
-          </Button>
-          <Button variant="outlined" size="large" onClick={signOutHere}>
-            Sign out
-          </Button>
         </Stack>
       </Shell>
     );
