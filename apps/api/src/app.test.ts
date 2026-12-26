@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { PDFDocument } from "@cantoo/pdf-lib";
 import { db } from "@cv/db";
-import type { CvDoc } from "@cv/schema";
+import { CV_FILE_NAME, type CvDoc, parseCvFile, sampleDoc } from "@cv/schema";
 import { sql } from "drizzle-orm";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeAll, describe, expect, test } from "vitest";
@@ -17,6 +19,9 @@ const json = <T>(res: Response) => res.json() as Promise<T>;
 // It adds rows to auth.users, so it only runs against a local database, never a Supabase project.
 const host = new URL(process.env.DATABASE_URL ?? "postgres://x@invalid/").hostname;
 const hasDb = ["localhost", "127.0.0.1", "::1"].includes(host);
+
+const { chromium } = await import("playwright");
+const hasChromium = existsSync(chromium.executablePath());
 
 // Tokens are signed with a throwaway key; the JWKS fetch is answered with its public half.
 const SUPABASE_URL = "https://test-project.supabase.co";
@@ -94,6 +99,43 @@ describe.skipIf(!hasDb)("cvs", () => {
     const mine = `/api/cvs/${created.id}/pdf`;
     expect((await as(mine, post({ title: "x", doc: { template: "classic" } }))).status).toBe(400);
   });
+
+  test("a new CV can start from an imported document", async () => {
+    const doc = sampleDoc();
+    doc.sections.summary = {
+      type: "text",
+      label: "Summary",
+      html: "<p>Hi<script>alert(1)</script></p>",
+    };
+    const create = (body: unknown) =>
+      as("/api/cvs", { method: "POST", body: JSON.stringify(body) });
+    const res = await create({ title: "Imported", doc });
+    expect(res.status).toBe(201);
+    const made = await json<CvJson>(res);
+    expect(made.title).toBe("Imported");
+    expect(made.doc.sections.summary?.html).toBe("<p>Hi</p>");
+    expect((await create({ doc: { template: "classic" } })).status).toBe(400);
+  });
+
+  test.skipIf(!hasChromium)(
+    "an exported PDF carries the CV",
+    async () => {
+      const created = await json<CvJson>(await as("/api/cvs", { method: "POST", body: "{}" }));
+      const res = await as(`/api/cvs/${created.id}/pdf`, {
+        method: "POST",
+        body: JSON.stringify({ title: "Out", doc: sampleDoc() }),
+      });
+      expect(res.status).toBe(200);
+      const pdf = await PDFDocument.load(new Uint8Array(await res.arrayBuffer()));
+      const file = pdf.getAttachments().find((a) => a.name === CV_FILE_NAME);
+      expect(parseCvFile(new TextDecoder().decode(file?.data))).toEqual({
+        ok: true,
+        title: "Out",
+        doc: sampleDoc(),
+      });
+    },
+    30_000,
+  );
 
   test("create, patch, sanitise, version, restore, isolate", async () => {
     const created = await json<CvJson>(await as("/api/cvs", { method: "POST", body: "{}" }));

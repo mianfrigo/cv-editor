@@ -6,6 +6,8 @@ import { describe, expect, test, vi } from "vitest";
 import { htmlToPdf } from "../services/pdf.ts";
 import { app, hasDb, json, signUp } from "../test/testing.ts";
 
+// The stand-in PDFs below are empty, so there is nothing to attach the CV to.
+vi.mock("../services/cvFile.ts", () => ({ attachCv: async (pdf: Uint8Array) => pdf }));
 vi.mock("../services/pdf.ts", async (original) => ({
   ...(await original<typeof import("../services/pdf.ts")>()),
   htmlToPdf: vi.fn(),

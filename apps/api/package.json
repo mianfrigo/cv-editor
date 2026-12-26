@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",
+    "@cantoo/pdf-lib": "^2.11.1",
     "@cv/db": "workspace:*",
     "@cv/render": "workspace:*",
     "@cv/schema": "workspace:*",

@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
     "@cv/render": "workspace:*",
     "@cv/schema": "workspace:*",
     "@emotion/react": "^11.14.0",
