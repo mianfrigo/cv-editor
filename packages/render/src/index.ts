@@ -14,10 +14,12 @@ const base = `
 .cv-html, .cv-body { margin: 0; }
 .cv-body { font-family: var(--font); color: var(--text); background: var(--background);
   font-size: var(--size); line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.page { width: var(--page-w); min-height: var(--page-h); zoom: var(--zoom); padding: 16mm; }
+/* Screening systems read the PDF's text: word spacing keeps some web fonts from gluing words. */
+.page { width: var(--page-w); min-height: var(--page-h); zoom: var(--zoom); padding: 16mm; word-spacing: .04em; }
 h1 { font-family: var(--header-font); font-size: 22pt; margin: 0; line-height: 1.1; }
-h2 { font-family: var(--header-font); font-size: 10pt; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); margin: 0 0 6px; }
-section { margin-bottom: 16px; }
+h2 { font-family: var(--header-font); font-size: 10pt; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin: 0 0 6px; }
+/* Positioned, so the PDF writes every section in document order, after any positioned entry before it. */
+section { position: relative; margin-bottom: 16px; }
 h2 { break-after: avoid; }
 .page, .main, .cols { box-decoration-break: clone; }
 .item-head { break-inside: avoid; }
@@ -35,7 +37,7 @@ h2 { break-after: avoid; }
 .skills { list-style: none; padding: 0; margin: 0; }
 .skills li { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .photo { display: block; width: 28mm; height: 28mm; border-radius: 50%; object-fit: cover; margin-bottom: 8px; }
-.dots { color: var(--accent); letter-spacing: 1px; white-space: nowrap; flex: 1 0 auto; text-align: right; }
+.dots { color: var(--accent); white-space: nowrap; flex: 1 0 auto; text-align: right; }
 /* Bars sit under the name, so every row looks the same however long the name is. */
 .skills.bars li { display: block; margin-bottom: 8px; }
 .skills li:has(> .dots) { flex-wrap: wrap; row-gap: 3px; }

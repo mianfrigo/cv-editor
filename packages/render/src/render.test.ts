@@ -396,3 +396,16 @@ test("lakeview lets list items split across pages", () => {
     ".item .rich li { break-inside: auto; }",
   );
 });
+
+// Screening systems read the PDF's text: wide letter spacing splits words, and partly transparent
+// text is painted late, out of its place.
+test("no template spaces letters or fades text in a way that breaks text extraction", () => {
+  for (const t of templates) {
+    const { css } = renderParts({ ...sampleDoc(), template: t.id });
+    for (const [, em] of css.matchAll(/letter-spacing:\s*(\.\d+|\d*\.?\d+)em/g))
+      expect(Number(em), t.id).toBeLessThanOrEqual(0.06);
+    expect(css, t.id).not.toMatch(/letter-spacing:\s*\d*\.?\d+px/);
+    expect(css, t.id).not.toMatch(/opacity:\s*0?\.\d/);
+    expect(css, t.id).toContain("word-spacing: .04em");
+  }
+});
