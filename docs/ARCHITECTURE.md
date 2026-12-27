@@ -264,8 +264,8 @@ Runs on pushes to `main` and on pull requests; a newer push cancels the older ru
 3. `pnpm biome ci .` (lint + format check)
 4. `pnpm turbo typecheck`
 5. `pnpm --filter @cv/db migrate` against a Postgres 17 service container
-6. Install Playwright's Chromium, then `pnpm turbo test` (API tests use that database and export real
-   PDFs)
+6. Install Playwright's Chromium, allow it user namespaces (AppArmor; its sandbox stays on), then
+   `pnpm turbo test` (API tests use that database and export real PDFs)
 7. `pnpm turbo build`
 
 Deployment is not a CI job: Render deploys `main` once these checks pass (`render.yaml`; steps in the

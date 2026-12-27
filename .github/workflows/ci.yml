@@ -50,5 +50,17 @@ jobs:
       - run: pnpm db:migrate
       # The PDF tests export for real and read the text back.
       - run: pnpm --filter @cv/api exec playwright install --with-deps chromium
+      # Ubuntu blocks the user namespaces Chromium's sandbox needs. Allow them for Playwright's
+      # browser only, so the sandbox stays on.
+      - name: Let Chromium build its sandbox
+        run: |
+          sudo tee /etc/apparmor.d/playwright-chromium <<'EOF'
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile playwright-chromium /home/runner/.cache/ms-playwright/**/chrome-headless-shell flags=(unconfined) {
+            userns,
+          }
+          EOF
+          sudo apparmor_parser -r /etc/apparmor.d/playwright-chromium
       - run: pnpm test
       - run: pnpm build
