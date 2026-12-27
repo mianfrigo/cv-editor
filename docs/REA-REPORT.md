@@ -520,6 +520,13 @@ Environment variables (`.env.example`): `DATABASE_URL`, `SUPABASE_URL`, `VITE_SU
 - **Phones (under 600px):** the editor reflows the CV to one column with CSS that lives only in the web
   app (`reflowCss.ts`), so the PDF is unaffected. A new or changed template needs a look at 390px:
   anything it sizes for paper (header bands, timelines, filled headers) may need an entry there.
+- **PDF text order:** what a parser reads is the order Chromium paints, not the order on screen.
+  Letter spacing above `.06em` splits words; `opacity`, `order`, reversed flex rows, clipping and
+  positioned boxes move text out of place; typed marks (`●`) and numbers beside a name end up in or
+  glued to it. CSS `@page` margin boxes are written before the page, so page numbers are Playwright's
+  `footerTemplate`. Linux Chromium also rounds letter widths, splitting letter-spaced words; `pdf.ts` turns
+  font hinting off. Windows does not show this, so a local pass is not enough: CI checks Linux. Run
+  `pdf-text.test.ts` after changing a template.
 - **Importing our own PDFs:** an export carries the CV as an attached file, `cv-editor.json`
   (`packages/schema`). Bump `CV_FILE_VERSION` when `CvDoc` gains a field, or an older deployment drops
   it silently, and keep version 1 files readable. PDFs re-saved by another tool may lose it.

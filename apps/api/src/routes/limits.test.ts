@@ -55,6 +55,18 @@ describe.skipIf(!hasDb)("per account", () => {
     expect(kept.map((v) => v.id)).not.toContain(oldest);
   });
 
+  test("an export with page numbers on asks for the footer that prints them", async () => {
+    vi.mocked(htmlToPdf).mockResolvedValue(new Uint8Array());
+    const as = await signUp();
+    const { id } = await newCv(as);
+    const doc = starterDoc();
+    doc.style.pageNumbers = true;
+    const body = JSON.stringify({ title: "t", doc });
+    expect((await as(`/api/cvs/${id}/pdf`, { method: "POST", body })).status).toBe(200);
+    expect(vi.mocked(htmlToPdf).mock.lastCall?.[1]).toContain('class="pageNumber"');
+    vi.mocked(htmlToPdf).mockReset();
+  });
+
   test("one export at a time, without holding up anyone else", async () => {
     let finish = () => {};
     vi.mocked(htmlToPdf)

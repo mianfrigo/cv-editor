@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import {
   FONTS,
   fontsHref,
+  pageFooter,
   renderCv,
   renderParts,
   resolveStyle,
@@ -80,12 +81,15 @@ test("page style tokens reach the page; contact details become links", () => {
   expect(html).toContain("--header-font:Lora, Georgia, serif");
   expect(html).toContain("--secondary:#123456");
   expect(html).toContain("--link:#abcdef");
-  expect(html).toContain("counter(page)");
+  // The number is drawn by the printer's footer: a CSS margin box would be read before the name.
+  expect(html).toContain("@page { margin: 0 0 10mm; }");
+  expect(pageFooter(doc)).toContain('class="pageNumber"');
+  expect(pageFooter(doc)).toContain("color:#123456");
   expect(html).toContain("fonts.googleapis.com");
   expect(html).toContain('<a href="mailto:ada@example.com">');
   expect(html).toContain('<a href="https://example.com/ada">');
   expect(html).not.toContain('href="javascript');
-  expect(renderCv(starterDoc())).not.toContain("counter(page)");
+  expect(pageFooter(starterDoc())).toBeUndefined();
 });
 
 test("resolveStyle fills every token from the template when the document sets none", () => {
@@ -299,9 +303,24 @@ test("skills keep their structure in every drawing mode", () => {
     `<li data-item="a">${name}<span class="bar"`,
   );
   expect(edit({ ...doc, template: byMode("rings") })).toContain(
-    `<li data-item="a"><span class="ring" role="img" aria-label="4 of 5">4</span>${name}</li>`,
+    `<li data-item="a"><span class="ring" role="img" aria-label="4 of 5"><svg viewBox="0 0 8 12" aria-hidden="true"><path d="`,
   );
   expect(edit({ ...doc, template: byMode("tags") })).toContain(`<li data-item="a">${name}</li>`);
+});
+
+// Typed ●○ characters end up in the PDF's text, around the skill names.
+test("skill dots are drawn, not typed", () => {
+  const doc = sampleDoc();
+  doc.sections.skills = {
+    type: "skills",
+    label: "Skills",
+    items: [{ id: "a", name: "SQL", level: 4 }],
+  };
+  const html = renderCv({ ...doc, template: "classic" });
+  expect(html).toContain(
+    `<span class="dots" role="img" aria-label="4 of 5">${'<i class="on"></i>'.repeat(4)}<i></i></span>`,
+  );
+  expect(html).not.toMatch(/[●○]/);
 });
 
 test("blank rich text is flagged", () => {
@@ -395,4 +414,23 @@ test("lakeview lets list items split across pages", () => {
   expect(renderCv({ ...sampleDoc(), template: "lakeview" })).toContain(
     ".item .rich li { break-inside: auto; }",
   );
+});
+
+// Screening systems read the PDF's text: wide letter spacing splits words, and partly transparent
+// text is painted late, out of its place.
+test("no template spaces letters or fades text in a way that breaks text extraction", () => {
+  for (const t of templates) {
+    const { css } = renderParts({ ...sampleDoc(), template: t.id });
+    for (const [, em] of css.matchAll(/letter-spacing:\s*(\.\d+|\d*\.?\d+)em/g))
+      expect(Number(em), t.id).toBeLessThanOrEqual(0.06);
+    expect(css, t.id).not.toMatch(/letter-spacing:\s*\d*\.?\d+px/);
+    expect(css, t.id).not.toMatch(/opacity:\s*0?\.\d/);
+    expect(css, t.id).toContain("word-spacing: .04em");
+  }
+});
+
+test("the templates marked for screening systems are one-column ones", () => {
+  const marked = templates.filter((t) => t.screening);
+  expect(marked.map((t) => t.id)).toEqual(["classic", "executive", "thread"]);
+  for (const t of marked) expect(t.columns, t.id).toBe("single");
 });

@@ -242,12 +242,18 @@ One streaming endpoint, `POST /api/ai/suggest`, with a fixed set of tasks:
 
 `POST /api/cvs/:id/pdf` renders the CV with `renderCv()`, loads it into Chromium with
 `page.setContent()` and returns `page.pdf({ preferCSSPageSize: true, printBackground: true })` (the document's `@page` rule sets the paper size).
+Page numbers are Playwright's footer (`pageFooter()`), not a CSS `@page` margin box: Chromium writes a
+margin box before the page, so a parser would read the number before the name.
 One browser is launched on first use and reused; each request gets its own page.
 The host needs Chromium (`pnpm --filter @cv/api exec playwright install --with-deps chromium`,
 or the Playwright Docker image).
 
 The finished PDF carries the CV as an attached file, `cv-editor.json`, which is what lets the app
 import it again (`services/cvFile.ts`).
+
+Screening systems read the PDF's text in the order the file holds it. `services/pdf-text.test.ts`
+exports every template and checks that order; the CSS rules it rests on are noted at the top of
+`packages/render/src/templates.ts`.
 
 ## 8. CI pipeline (`.github/workflows/ci.yml`)
 
@@ -258,7 +264,8 @@ Runs on pushes to `main` and on pull requests; a newer push cancels the older ru
 3. `pnpm biome ci .` (lint + format check)
 4. `pnpm turbo typecheck`
 5. `pnpm --filter @cv/db migrate` against a Postgres 17 service container
-6. `pnpm turbo test` (API tests use that database)
+6. Install Playwright's Chromium, allow it user namespaces (AppArmor; its sandbox stays on), then
+   `pnpm turbo test` (API tests use that database and export real PDFs)
 7. `pnpm turbo build`
 
 Deployment is not a CI job: Render deploys `main` once these checks pass (`render.yaml`; steps in the

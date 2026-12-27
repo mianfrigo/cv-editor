@@ -5,6 +5,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import {
   Box,
   ButtonBase,
+  Chip,
   Dialog,
   DialogContent,
   DialogTitle,
@@ -68,7 +69,7 @@ export function TemplatePicker(props: {
                 aria-checked={on}
                 autoFocus={on}
                 onClick={() => props.onPick(t.id)}
-                sx={{ display: "block", textAlign: "left", borderRadius: 3 }}
+                sx={{ display: "block", alignSelf: "start", textAlign: "left", borderRadius: 3 }}
               >
                 <Box
                   sx={{
@@ -110,6 +111,20 @@ export function TemplatePicker(props: {
                 <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
                   {t.description}
                 </Typography>
+                {t.screening && (
+                  <Chip
+                    label="Best for screening systems"
+                    size="small"
+                    color="success"
+                    variant="outlined"
+                    sx={{
+                      mt: 0.75,
+                      maxWidth: "100%",
+                      height: "auto",
+                      "& .MuiChip-label": { whiteSpace: "normal", py: 0.25 },
+                    }}
+                  />
+                )}
               </ButtonBase>
             );
           })}
