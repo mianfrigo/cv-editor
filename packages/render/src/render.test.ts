@@ -3,10 +3,13 @@ import { expect, test } from "vitest";
 import {
   FONTS,
   fontsHref,
+  getTemplate,
   pageFooter,
+  placeSections,
   renderCv,
   renderParts,
   resolveStyle,
+  type Template,
   templates,
   webHref,
 } from "./index.ts";
@@ -433,4 +436,58 @@ test("the templates marked for screening systems are one-column ones", () => {
   const marked = templates.filter((t) => t.screening);
   expect(marked.map((t) => t.id)).toEqual(["classic", "executive", "thread"]);
   for (const t of marked) expect(t.columns, t.id).toBe("single");
+});
+
+const placed = (over: Partial<Template> = {}): Template => ({
+  ...getTemplate("classic"),
+  columns: "banner",
+  sidebar: ["education", "skills"],
+  ...over,
+});
+
+test("a template that places sections ignores the saved column, and leaves the CV alone", () => {
+  const doc = sampleDoc(); // side: profile, skills; main: summary, experience, education
+  const before = structuredClone(doc);
+  expect(placeSections(doc, placed())).toEqual({
+    header: ["profile"],
+    side: ["education", "skills"],
+    main: ["summary", "experience"],
+  });
+  expect(placeSections(doc, placed({ header: ["summary"] }))).toMatchObject({
+    header: ["profile", "summary"],
+    main: ["experience"],
+  });
+  expect(placeSections(doc, placed({ sidebar: ["summary", "education", "skills"] })).side).toEqual([
+    "summary",
+    "education",
+    "skills",
+  ]);
+  expect(doc).toEqual(before);
+});
+
+test("only the built-in Education and Summary move; every skills list does", () => {
+  const doc = sampleDoc();
+  doc.sections["dated-x"] = { type: "dated", label: "Education", items: [] };
+  doc.sections["skills-x"] = { type: "skills", label: "Languages", items: [] };
+  doc.layout.main.push("dated-x", "skills-x");
+  const out = placeSections(doc, placed());
+  expect(out.main).toContain("dated-x");
+  expect(out.side).toEqual(["education", "skills-x", "skills"]);
+});
+
+test("other templates draw the saved columns", () => {
+  const doc = sampleDoc();
+  expect(placeSections(doc, getTemplate("classic"))).toEqual({ header: [], ...doc.layout });
+});
+
+// Side column first: it is short, so a long Experience stays in one piece in the PDF's text.
+test("harbour draws the header, then the sidebar, then the main column", () => {
+  const html = renderCv({ ...sampleDoc(), template: "harbour" });
+  const at = (s: string) => html.indexOf(s);
+  expect(at('<header class="banner">')).toBeGreaterThan(-1);
+  expect(at('<header class="banner">')).toBeLessThan(at('<aside class="side">'));
+  expect(at('<aside class="side">')).toBeLessThan(at('<main class="main">'));
+  expect(html.slice(at('<aside class="side">'), at('<main class="main">'))).toContain(
+    "Example University",
+  );
 });

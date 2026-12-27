@@ -27,6 +27,9 @@ const EXTRA: Record<string, string> = {
   // Their timelines are drawn beside a dates column that a narrow screen has no room for.
   lakeview: ".item::before, .item::after { display: none !important; }",
   ledger: ".item::before, .item::after { display: none !important; }",
+  // Its column is painted on the document, which a phone drops: the header carries the colour.
+  harbour:
+    ".banner { background: var(--accent) !important; } .side .dates { color: var(--secondary) !important; }",
 };
 
 const shared = `

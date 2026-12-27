@@ -84,6 +84,28 @@ function mix(a: string, b: string, t: number): string {
     .join("")}`;
 }
 
+/** What a section is, to a template that places sections. The built-in ones go by their key. */
+function kindOf(key: string, s: Section | undefined): string {
+  if (s?.type === "profile" || s?.type === "skills") return s.type;
+  if (key === "summary" && s?.type === "text") return "summary";
+  if (key === "education" && s?.type === "dated") return "education";
+  return "";
+}
+
+/**
+ * The section keys the template draws in its header, side and main columns, in order. A template
+ * that names no sidebar draws the CV's saved columns. The CV is never changed.
+ */
+export function placeSections(doc: Pick<CvDoc, "layout" | "sections">, t: Template) {
+  if (!t.sidebar)
+    return { header: [] as string[], side: [...doc.layout.side], main: [...doc.layout.main] };
+  const keys = [...doc.layout.main, ...doc.layout.side];
+  const of = (kinds: string[]) => keys.filter((k) => kinds.includes(kindOf(k, doc.sections[k])));
+  const header = [...of(["profile"]), ...of(t.header ?? [])];
+  const side = of(t.sidebar);
+  return { header, side, main: keys.filter((k) => !header.includes(k) && !side.includes(k)) };
+}
+
 /** The pieces of a rendered CV: the CSS, the page markup and the font links, kept apart. */
 export type RenderParts = {
   lang: string;
@@ -132,6 +154,9 @@ export function renderParts(doc: CvDoc, opts: RenderOptions = {}): RenderParts {
   let body: string;
   if (t.columns === "split") {
     body = `<aside class="side">${list(doc.layout.side)}</aside><main class="main">${list(doc.layout.main)}</main>`;
+  } else if (t.sidebar) {
+    const p = placeSections(doc, t);
+    body = `<header class="banner">${list(p.header)}</header><div class="cols"><aside class="side">${list(p.side)}</aside><main class="main">${list(p.main)}</main></div>`;
   } else if (t.columns === "banner") {
     // Profile goes in the header wherever it was placed; the rest keeps its column.
     body = `<header class="banner">${list(all.filter(isProfile))}</header><div class="cols"><main class="main">${list(doc.layout.main.filter((k) => !isProfile(k)))}</main><aside class="side">${list(doc.layout.side.filter((k) => !isProfile(k)))}</aside></div>`;

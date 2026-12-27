@@ -8,6 +8,10 @@ import type { StyleTokens } from "@cv/schema";
  * - split: `<aside class="side">` then `<main class="main">`; the CSS decides which side is which.
  * - banner: profile sections in a full-width `<header class="banner">`, then main and side columns.
  *
+ * A banner template that names a `sidebar` places sections itself, whatever column the CV saved
+ * them in (see `placeSections`), and writes the side column before the main one: the short column
+ * first keeps a long Experience in one piece in the PDF's text.
+ *
  * Screening systems read the PDF's text, not the page. Every template keeps it real text (no icon
  * fonts, nothing typed for decoration) and in order, name first, each heading with its content:
  * `apps/api/src/services/pdf-text.test.ts` exports them all and reads them back. To keep it so, no
@@ -21,6 +25,10 @@ export type Template = {
   /** One line shown in the template picker. */
   description: string;
   columns: "single" | "split" | "banner";
+  /** The sections this template draws in its side column; skills means every skills list. */
+  sidebar?: ("summary" | "education" | "skills")[];
+  /** Sections drawn in the header, under the profile. */
+  header?: "summary"[];
   /** Marked in the picker as best read by screening systems: one column, nothing set to the side. */
   screening?: boolean;
   skills: "dots" | "bars" | "tags" | "rings";
@@ -810,6 +818,59 @@ h1 { grid-column: 2; grid-row: 1; align-self: end; margin: 14mm 14mm 0 12mm; fon
 .skills.bars li { display: block; margin-bottom: 9px; font-size: 9pt; }
 .bar { width: 100%; height: 6px; margin-top: 4px; border-radius: 0; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--on-accent) 28%, transparent) 0 9px, transparent 9px 11px); }
 .bar i { border-radius: 0; background: repeating-linear-gradient(90deg, var(--on-accent) 0 9px, transparent 9px 11px); }`,
+  },
+
+  // Harbour: a solid column holds name, contact, education and skills; thick rules head the rest.
+  {
+    id: "harbour",
+    name: "Harbour",
+    description: "Navy column with name and skills, sand headings, ruled sections.",
+    columns: "banner",
+    sidebar: ["education", "skills"],
+    skills: "tags",
+    defaults: {
+      accent: "#2b4257",
+      secondary: "#6b7280",
+      text: "#1f2937",
+      background: "#ffffff",
+      font: "Inter, 'Segoe UI', Arial, sans-serif",
+    },
+    css: `
+.page { display: grid; grid-template-columns: 72mm 1fr; grid-template-rows: auto 1fr; padding: 0; }
+${sideBg(72, "var(--accent)")}
+.cols { display: contents; }
+.banner, .side { grid-column: 1; min-width: 0; color: var(--on-accent); overflow-wrap: anywhere; box-decoration-break: clone; }
+.banner { grid-row: 1; padding: 14mm 7mm 0 8mm; }
+/* The side column carries the gap above it, so a second page starts below the edge too. */
+.side { grid-row: 2; padding: 8mm 7mm 12mm 8mm; }
+.main { grid-column: 2; grid-row: 1 / span 2; min-width: 0; padding: 13mm 12mm 14mm 10mm; }
+.banner .profile { margin: 0; }
+.banner .photo { width: 32mm; height: 32mm; margin: 0 0 6mm; }
+.banner h1 { font-size: 23pt; font-weight: 700; text-transform: uppercase; overflow-wrap: break-word; }
+.banner .headline { margin-top: 4px; font-size: 10.5pt; }
+.banner .contact { margin-top: 8mm; font-size: 9pt; font-weight: 500; }
+.banner .contact li { margin-bottom: 7px; }
+.banner .contact a { color: inherit; }
+h2 { font-size: 10.5pt; color: var(--text); padding-bottom: 7px; margin-bottom: 11px; border-bottom: 4px solid color-mix(in srgb, var(--text) 11%, var(--background)); }
+/* The short rule is a background: a positioned one would print the heading after its entries. */
+.side h2 { color: color-mix(in srgb, #d8bc8e 75%, var(--on-accent)); border: 0; padding-bottom: 11px; margin-bottom: 8px;
+  background: linear-gradient(color-mix(in srgb, var(--on-accent) 80%, var(--accent)) 0 0) left bottom / 25px 4px no-repeat; }
+.main section { margin-bottom: 7mm; }
+.main .item { margin-bottom: 14px; }
+.main .item-head { display: grid; gap: 2px; }
+.main .item-head > span:first-child { grid-row: 2; }
+.main .item-head .dates { grid-row: 1; font-size: 8pt; text-transform: uppercase; white-space: normal; }
+.org { font-style: normal; color: var(--secondary); }
+.side .item { display: grid; margin-bottom: 11px; font-size: 9pt; }
+.side .item-head { display: contents; }
+.side .item-head > span:first-child { grid-row: 1; font-size: 9.5pt; font-weight: 700; }
+.side .org { grid-row: 2; color: inherit; }
+.side .org a { color: inherit; }
+.side .item-head .dates { grid-row: 3; font-size: 8pt; font-weight: 600; text-transform: uppercase; white-space: normal; color: color-mix(in srgb, #d8bc8e 75%, var(--on-accent)); }
+.side .rich { grid-row: 4; }
+.side .rich a { color: inherit; }
+.skills li { position: relative; justify-content: flex-start; padding-left: 14px; margin-bottom: 5px; font-size: 9pt; }
+.skills li::before { content: ""; position: absolute; left: 3px; top: .55em; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }`,
   },
 ];
 

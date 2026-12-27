@@ -1,7 +1,7 @@
 // What a parser reads from an exported PDF, in the order the file holds it. Screening systems read the
 // text, not the page, so every template must give it whole and in order.
 import { existsSync } from "node:fs";
-import { FONTS, pageFooter, renderCv, templates } from "@cv/render";
+import { FONTS, pageFooter, renderCv, type Template, templates } from "@cv/render";
 import { type CvDoc, sampleDoc } from "@cv/schema";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { expect, test } from "vitest";
@@ -58,7 +58,20 @@ const SKILLS = [
   "workshop facilitation",
 ];
 
-function check(text: string, label: string, name = "jordan lee") {
+/** The headings and bodies in the order this template writes them; templates that place sections
+ * write their side column before the main one. */
+function sectionOrder(template?: Template): string[] {
+  const summary = ["summary", "with six years"];
+  const experience = ["experience", ...ENTRIES.map(([, , , body]) => body)];
+  if (!template?.sidebar) return [...summary, ...experience, "education"];
+  const aside = ["education", "skills"];
+  const summaryFirst = template.sidebar.includes("summary") || template.header?.includes("summary");
+  return summaryFirst
+    ? [...summary, ...aside, ...experience]
+    : [...aside, ...summary, ...experience];
+}
+
+function check(text: string, label: string, template?: Template, name = "jordan lee") {
   const soft = (value: unknown, what: string) => expect.soft(value, `${label}: ${what}`);
   soft(text.slice(0, name.length), "name is read first").toBe(name);
 
@@ -67,10 +80,7 @@ function check(text: string, label: string, name = "jordan lee") {
   const firstHeading = Math.min(text.indexOf("summary"), text.indexOf("skills"));
   soft(text.indexOf("example.com/jordan") < firstHeading, "profile before sections").toBe(true);
 
-  const sections = ["summary", "with six years", "experience"];
-  for (const [, , , body] of ENTRIES) sections.push(body);
-  sections.push("education");
-  soft(outOfOrder(text, sections), "section order").toBeNull();
+  soft(outOfOrder(text, sectionOrder(template)), "section order").toBeNull();
   // A template may put the dates above the title or the organisation above the dates, so those three
   // may come in any order, but all between the entry before and this entry's description.
   let at = text.indexOf("experience");
@@ -114,8 +124,13 @@ test.skipIf(skip)(
   async () => {
     for (const t of templates) {
       const text = await read(doc(t.id));
-      check(text, t.id);
+      check(text, t.id, t);
       expect.soft(text, `${t.id}: no skill marks in the text`).not.toMatch(/[●○]/);
+      if (t.sidebar) {
+        const from = text.indexOf("skills");
+        const names = text.slice(from, text.indexOf("workshop facilitation", from));
+        expect.soft(names, `${t.id}: bullets are drawn, not typed`).not.toContain("•");
+      }
       if (t.skills === "rings") {
         // Skills close Tide's text, so nothing may trail the last name.
         const tail = text.slice(-`skills ${SKILLS.join(" ")}`.length);
@@ -136,7 +151,7 @@ test.skipIf(skip)(
         const p = d.sections.profile;
         if (p?.type === "profile") p.photo = PIXEL;
       });
-      check(await read(withPhoto), `${t.id} with photo`);
+      check(await read(withPhoto), `${t.id} with photo`, t);
     }
   },
   TIMEOUT,
@@ -162,7 +177,7 @@ test.skipIf(skip)(
   async () => {
     for (const template of ["classic", "executive", "split"]) {
       const named = doc(template, (d) => setName(d, "José Martínez Núñez"));
-      check(await read(named), `${template} accented`, "josé martínez núñez");
+      check(await read(named), `${template} accented`, undefined, "josé martínez núñez");
       for (const style of [{ fontSize: 10 }, { fontSize: 18 }, { pageSize: "a5" as const }]) {
         const styled = doc(template, (d) => {
           d.style = { ...d.style, ...style };
@@ -182,7 +197,7 @@ test.skipIf(skip)(
         d.style = { ...d.style, pageNumbers: true };
       });
       const text = await read(numbered);
-      check(text, `${t.id} numbered`);
+      check(text, `${t.id} numbered`, t);
       expect.soft(text.endsWith(" 1"), `${t.id}: number comes last`).toBe(true);
     }
   },
@@ -204,9 +219,11 @@ test.skipIf(skip)(
       }));
       const expected = exp.items.flatMap((_, i) => [`role ${i + 1}`, ENTRIES[i % 3]?.[3] ?? ""]);
       const text = await read(long);
-      expect
-        .soft(outOfOrder(text, [...expected, "education", DEGREE[0] as string]), t.id)
-        .toBeNull();
+      // A side column written first must be whole before Experience starts, on any number of pages.
+      const order = t.sidebar
+        ? [DEGREE[0] as string, ...SKILLS, "experience", ...expected]
+        : [...expected, "education", DEGREE[0] as string];
+      expect.soft(outOfOrder(text, order), t.id).toBeNull();
     }
   },
   TIMEOUT,
