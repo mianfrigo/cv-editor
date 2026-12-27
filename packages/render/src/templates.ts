@@ -371,7 +371,7 @@ h2 { color: var(--accent); font: 600 12.5pt var(--header-font); text-transform: 
 .dates { font: 400 7.5pt var(--font); }
 .org { color: var(--accent); font-style: normal; font-weight: 600; }
 .skills.rings li { justify-content: flex-start; align-items: center; gap: 9px; font-size: 9pt; }
-.ring { flex: none; display: grid; place-items: center; width: 9mm; height: 9mm; border: 2px solid var(--accent); border-radius: 50%; font-size: 8pt; font-weight: 700; color: var(--accent); }
+.ring { flex: none; display: grid; place-items: center; width: 9mm; height: 9mm; border: 2px solid var(--accent); border-radius: 50%; font-size: 8pt; color: var(--accent); }
 .dates { color: color-mix(in srgb, var(--text) 62%, var(--background)); }
 `,
   },

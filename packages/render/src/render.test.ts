@@ -299,9 +299,24 @@ test("skills keep their structure in every drawing mode", () => {
     `<li data-item="a">${name}<span class="bar"`,
   );
   expect(edit({ ...doc, template: byMode("rings") })).toContain(
-    `<li data-item="a"><span class="ring" role="img" aria-label="4 of 5">4</span>${name}</li>`,
+    `<li data-item="a"><span class="ring" role="img" aria-label="4 of 5"><svg viewBox="0 0 8 12" aria-hidden="true"><path d="`,
   );
   expect(edit({ ...doc, template: byMode("tags") })).toContain(`<li data-item="a">${name}</li>`);
+});
+
+// Typed ●○ characters end up in the PDF's text, around the skill names.
+test("skill dots are drawn, not typed", () => {
+  const doc = sampleDoc();
+  doc.sections.skills = {
+    type: "skills",
+    label: "Skills",
+    items: [{ id: "a", name: "SQL", level: 4 }],
+  };
+  const html = renderCv({ ...doc, template: "classic" });
+  expect(html).toContain(
+    `<span class="dots" role="img" aria-label="4 of 5">${'<i class="on"></i>'.repeat(4)}<i></i></span>`,
+  );
+  expect(html).not.toMatch(/[●○]/);
 });
 
 test("blank rich text is flagged", () => {

@@ -112,7 +112,18 @@ const setName = (d: CvDoc, name: string) => {
 test.skipIf(skip)(
   "every template is read whole and in order",
   async () => {
-    for (const t of templates) check(await read(doc(t.id)), t.id);
+    for (const t of templates) {
+      const text = await read(doc(t.id));
+      check(text, t.id);
+      expect.soft(text, `${t.id}: no skill marks in the text`).not.toMatch(/[●○]/);
+      if (t.skills === "rings") {
+        // Skills close Tide's text, so nothing may trail the last name.
+        const tail = text.slice(-`skills ${SKILLS.join(" ")}`.length);
+        expect
+          .soft(tail, `${t.id}: only skill names, no levels`)
+          .toBe(`skills ${SKILLS.join(" ")}`);
+      }
+    }
   },
   TIMEOUT,
 );

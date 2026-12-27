@@ -38,6 +38,10 @@ h2 { break-after: avoid; }
 .skills li { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .photo { display: block; width: 28mm; height: 28mm; border-radius: 50%; object-fit: cover; margin-bottom: 8px; }
 .dots { color: var(--accent); white-space: nowrap; flex: 1 0 auto; text-align: right; }
+.dots i { display: inline-block; width: .62em; height: .62em; margin-left: .22em; border: 1px solid currentColor; border-radius: 50%; }
+.dots i:first-child { margin-left: 0; }
+.dots i.on { background: currentColor; }
+.ring svg { width: .6em; height: .9em; fill: none; stroke: currentColor; stroke-width: 1.9; }
 /* Bars sit under the name, so every row looks the same however long the name is. */
 .skills.bars li { display: block; margin-bottom: 8px; }
 .skills li:has(> .dots) { flex-wrap: wrap; row-gap: 3px; }
