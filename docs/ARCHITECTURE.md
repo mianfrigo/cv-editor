@@ -128,7 +128,7 @@ sections appear in the main column and which in the sidebar.
 
 ```ts
 type CvDoc = {
-  template: string;                       // "classic" | "split"
+  template: string;                       // a template id from @cv/render
   style: { accent?: string; text?: string; background?: string; font?: string; headerFont?: string; secondary?: string; link?: string; fontSize?: number; pageSize?: "a4" | "a5" | "letter" | "legal"; pageNumbers?: boolean };
   layout: { main: string[]; side: string[] };
   sections: Record<string, Section>;
@@ -144,6 +144,9 @@ type Section =
 - Templates are data plus a render function. A template supplies default style tokens;
   `doc.style` holds only what the user changed, so **switching template keeps the user's
   colours and font**.
+- A template can place sections itself: it names what goes in its side column (`sidebar`) and header
+  (`header`), and `placeSections` draws the CV that way without changing the saved `layout`. The
+  editor moves and adds sections by the columns on screen.
 - Rich text fields (`html`) are sanitised on the server with an allow-list of tags
   (`p, ul, ol, li, strong, em, a, br`).
 

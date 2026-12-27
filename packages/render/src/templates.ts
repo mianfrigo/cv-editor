@@ -52,14 +52,29 @@ const bullets = `.skills li { position: relative; justify-content: flex-start; p
 .skills li::before { content: ""; position: absolute; left: 3px; top: .55em; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }`;
 const mask = (shapes: string) =>
   `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${shapes}</svg>`)}")`;
+const contactShapes = {
+  "c-phone":
+    "<path d='M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2'/>",
+  "c-email": "<rect x='3' y='5' width='18' height='14' rx='2'/><path d='m3 7 9 6 9-6'/>",
+  "c-location":
+    "<path d='M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z'/><circle cx='12' cy='10' r='2.5'/>",
+  "c-link":
+    "<circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'/>",
+};
+const contactMasks = (draw: (shapes: string) => string) =>
+  Object.entries(contactShapes)
+    .map(([item, shapes]) => `.contact li.${item} { --icon: ${mask(draw(shapes))}; }`)
+    .join("\n");
 /** An icon before each contact item, as a masked shape in the item's colour. */
 const contactIcons = `
 .contact li[class]::before { content: ""; display: inline-block; width: 1em; height: 1em; margin-right: .75em; vertical-align: -.15em;
   background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
-.contact li.c-phone { --icon: ${mask("<path d='M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2'/>")}; }
-.contact li.c-email { --icon: ${mask("<rect x='3' y='5' width='18' height='14' rx='2'/><path d='m3 7 9 6 9-6'/>")}; }
-.contact li.c-location { --icon: ${mask("<path d='M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z'/><circle cx='12' cy='10' r='2.5'/>")}; }
-.contact li.c-link { --icon: ${mask("<circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'/>")}; }`;
+${contactMasks((shapes) => shapes)}`;
+/** The same icons cut out of a square. Inside the SVG: Chromium drops mask-composite from PDFs. */
+const boxedIcons = contactMasks(
+  (shapes) =>
+    `<mask id='m'><rect width='24' height='24' fill='#fff' stroke='none'/><g transform='translate(3.6 3.6) scale(.7)'>${shapes}</g></mask><rect width='24' height='24' rx='3' fill='#000' stroke='none' mask='url(#m)'/>`,
+);
 /** An icon before each heading: one per built-in section, and one for those the person added. */
 const headingIcons = `
 h2::before { content: ""; display: inline-block; width: 1.25em; height: 1.25em; margin-right: .75em; vertical-align: -.25em;
@@ -1116,6 +1131,65 @@ section { margin-bottom: 6mm; }
 .skills li { margin-bottom: 8px; font-size: 9.5pt; }
 ${contactIcons}
 ${headingIcons}`,
+  },
+  // Arch: name, contact and history on the left; a tan block with an arch-topped photo over a dark column.
+  {
+    id: "arch",
+    name: "Arch",
+    description: "Arched photo over a dark column, timeline of roles.",
+    columns: "banner",
+    sidebar: ["summary", "education", "skills"],
+    skills: "tags",
+    defaults: {
+      accent: "#222222",
+      secondary: "#a9774b",
+      link: "#85552f",
+      text: "#222222",
+      background: "#ffffff",
+      font: "Poppins, 'Segoe UI', Arial, sans-serif",
+      headerFont: "'Source Serif 4', Georgia, serif",
+    },
+    css: `
+.page { display: grid; grid-template-columns: minmax(0, 1fr) 78mm; grid-template-rows: auto auto minmax(29mm, auto) auto 1fr; padding: 0; }
+${sideBg(78, "var(--accent)", true)}
+.page::before { content: ""; grid-column: 2; grid-row: 1 / 4; background: linear-gradient(to right, color-mix(in srgb, var(--secondary) 50%, #ffdeb4) 50%, var(--secondary) 0); }
+/* Chromium paints the column a hair wider than the grid's in a PDF: the block covers it. */
+@media print { .page::before { margin-left: -1mm; } }
+.banner, .banner .profile, .cols { display: contents; }
+.photo { grid-column: 2; grid-row: 1 / span 3; justify-self: center; align-self: end; width: 44mm; height: 56mm; margin: 20mm 0 0; border-radius: 22mm 22mm 0 0; background: #f4f2ef; }
+h1, .headline, .contact { grid-column: 1; min-width: 0; margin: 0; padding: 0 8mm 0 11mm; }
+h1 { grid-row: 1; padding-top: 27mm; font: 700 31pt/1.1 var(--font); overflow-wrap: break-word; }
+.headline { grid-row: 2; margin-top: 4px; font-size: 12pt; letter-spacing: .06em; }
+.contact { grid-row: 3; align-self: start; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3mm 4mm; margin-top: 8mm; font-size: 8.5pt; overflow-wrap: anywhere; }
+.contact a { color: inherit; }
+/* No photo: no tan block, and the dark column starts at the top. */
+.page:not(:has(.photo))::before { display: none; }
+.page:not(:has(.photo)) .side { grid-row: 1 / span 5; padding-top: 27mm; }
+.side { grid-column: 2; grid-row: 4 / span 2; min-width: 0; padding: 12mm 9mm; color: var(--on-accent); overflow-wrap: anywhere; box-decoration-break: clone; }
+.main { grid-column: 1; grid-row: 4 / span 2; min-width: 0; padding: 12mm 8mm 14mm 11mm; box-decoration-break: clone; }
+h2 { display: flex; align-items: center; gap: 6mm; margin-bottom: 10px; font-size: 12.5pt; font-weight: 600; letter-spacing: .06em; color: var(--text); }
+h2::after { content: ""; flex: 1; height: 1px; background: currentColor; }
+.side h2 { color: var(--on-accent); margin-right: -9mm; }
+section { margin-bottom: 7mm; }
+.side .item { display: grid; margin-bottom: 11px; font-size: 8.5pt; }
+.side .item-head { display: contents; }
+.side .item-head > span:first-child { grid-row: 1; font-weight: 700; }
+.side .org { grid-row: 2; font-style: normal; }
+.side .item-head .dates { grid-row: 3; color: inherit; white-space: normal; }
+.side .item .rich { grid-row: 4; }
+.side .org a, .side .rich a { color: inherit; }
+.main .item { position: relative; padding-left: 7mm; margin-bottom: 14px; }
+.main .item::before { content: ""; position: absolute; left: 0; top: .4em; width: 9px; height: 9px; border-radius: 50%; background: var(--text); }
+.main .item::after { content: ""; position: absolute; left: 4px; top: 1.1em; bottom: -16px; width: 1px; background: var(--text); }
+.main .item:last-child::after { display: none; }
+.main .dates { font-size: 8.5pt; font-style: italic; color: var(--text); }
+.main .org { font-style: normal; }
+.main .rich { font-size: 9pt; }
+${bullets}
+.skills li { font-size: 9.5pt; }
+${contactIcons}
+${boxedIcons}
+.contact li[class]::before { width: 4.6mm; height: 4.6mm; margin-right: 2.5mm; vertical-align: -1.2mm; background: var(--accent); }`,
   },
 ];
 
