@@ -38,7 +38,7 @@ h2 { break-after: avoid; }
 .skills li { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .photo { display: block; width: 28mm; height: 28mm; border-radius: 50%; object-fit: cover; margin-bottom: 8px; }
 .dots { color: var(--accent); white-space: nowrap; flex: 1 0 auto; text-align: right; }
-.dots i { display: inline-block; width: .62em; height: .62em; margin-left: .22em; border: 1px solid currentColor; border-radius: 50%; }
+.dots i { display: inline-block; width: .44em; height: .44em; margin-left: .24em; border: 1px solid currentColor; border-radius: 50%; }
 .dots i:first-child { margin-left: 0; }
 .dots i.on { background: currentColor; }
 .ring svg { width: .6em; height: .9em; fill: none; stroke: currentColor; stroke-width: 1.9; }
@@ -116,7 +116,7 @@ export function renderParts(doc: CvDoc, opts: RenderOptions = {}): RenderParts {
   const paper = PAGE_SIZES[style.pageSize ?? "a4"];
   const mm = (n: number) => `${+(n / paper.scale).toFixed(2)}mm`;
   const page = `@page{size:${paper.w}mm ${paper.h}mm;margin:0}:host,:root{--zoom:${paper.scale};--sheet-h:${paper.h}mm;--page-w:${mm(paper.w)};--page-h:${mm(paper.h)}}`;
-  const numbers = style.pageNumbers ? pageNumbers(secondary, style.font, mm(paper.h - 10)) : "";
+  const numbers = style.pageNumbers ? pageNumbers(secondary, mm(paper.h - 10)) : "";
   const links = fontLinks([style.font, style.headerFont ?? style.font]);
   const list = (keys: string[]) =>
     keys
@@ -216,13 +216,27 @@ function orgName(org: string, url = ""): string {
   return href ? `<a href="${esc(href)}">${esc(org)}</a>` : esc(org);
 }
 
-/** Printed pages get a number in a strip under the content; the preview shows a "1" on the sheet. */
-function pageNumbers(color: string, font: string, printHeight: string): string {
+/**
+ * Numbered pages keep a strip free under the content, where `pageFooter` prints; the preview shows a
+ * "1" on the sheet.
+ */
+function pageNumbers(color: string, printHeight: string): string {
   return `
-@page { margin: 0 0 10mm; @bottom-center { content: counter(page); font: 8pt ${font}; color: ${color}; } }
+@page { margin: 0 0 10mm; }
 .cv-html { background-color: var(--background); }
 @media print { :host,:root { --page-h: ${printHeight}; } }
 @media screen { .page { position: relative; } .page::after { content: "1"; position: absolute; left: 0; right: 0; bottom: 4mm; text-align: center; font-size: 8pt; color: ${color}; } }`;
+}
+
+/**
+ * The footer the printer draws on each page of a numbered CV; undefined when the document asks for
+ * none. Not a CSS margin box: Chromium writes that before the page's content, so a parser would read
+ * "1" before the name.
+ */
+export function pageFooter(doc: Pick<CvDoc, "template" | "style">): string | undefined {
+  const s = resolveStyle(doc);
+  if (!s.pageNumbers) return undefined;
+  return `<div style="width:100%;text-align:center;font:8pt Arial,sans-serif;color:${esc(s.secondary)};-webkit-print-color-adjust:exact"><span class="pageNumber"></span></div>`;
 }
 
 /** White or near-black, whichever reads better on the accent colour. */

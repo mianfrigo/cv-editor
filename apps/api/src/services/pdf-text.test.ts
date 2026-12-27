@@ -1,7 +1,7 @@
 // What a parser reads from an exported PDF, in the order the file holds it. Screening systems read the
 // text, not the page, so every template must give it whole and in order.
 import { existsSync } from "node:fs";
-import { FONTS, renderCv, templates } from "@cv/render";
+import { FONTS, pageFooter, renderCv, templates } from "@cv/render";
 import { type CvDoc, sampleDoc } from "@cv/schema";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { expect, test } from "vitest";
@@ -17,7 +17,7 @@ const PIXEL =
 
 /** The PDF's text in file order: lower case, one space between words. */
 async function read(doc: CvDoc): Promise<string> {
-  const bytes = await htmlToPdf(renderCv(doc));
+  const bytes = await htmlToPdf(renderCv(doc), pageFooter(doc));
   const task = getDocument({ data: new Uint8Array(bytes), verbosity: 0 });
   const pdf = await task.promise;
   let out = "";
@@ -169,6 +169,21 @@ test.skipIf(skip)(
         });
         check(await read(styled), `${template} ${JSON.stringify(style)}`);
       }
+    }
+  },
+  TIMEOUT,
+);
+
+test.skipIf(skip)(
+  "page numbers are read after the page, never before the name",
+  async () => {
+    for (const t of templates) {
+      const numbered = doc(t.id, (d) => {
+        d.style = { ...d.style, pageNumbers: true };
+      });
+      const text = await read(numbered);
+      check(text, `${t.id} numbered`);
+      expect.soft(text.endsWith(" 1"), `${t.id}: number comes last`).toBe(true);
     }
   },
   TIMEOUT,

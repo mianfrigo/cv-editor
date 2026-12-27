@@ -242,6 +242,8 @@ One streaming endpoint, `POST /api/ai/suggest`, with a fixed set of tasks:
 
 `POST /api/cvs/:id/pdf` renders the CV with `renderCv()`, loads it into Chromium with
 `page.setContent()` and returns `page.pdf({ preferCSSPageSize: true, printBackground: true })` (the document's `@page` rule sets the paper size).
+Page numbers are Playwright's footer (`pageFooter()`), not a CSS `@page` margin box: Chromium writes a
+margin box before the page, so a parser would read the number before the name.
 One browser is launched on first use and reused; each request gets its own page.
 The host needs Chromium (`pnpm --filter @cv/api exec playwright install --with-deps chromium`,
 or the Playwright Docker image).

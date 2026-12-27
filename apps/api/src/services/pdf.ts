@@ -69,7 +69,7 @@ function release() {
  * Renders HTML to a PDF. The HTML comes from user content, so the page is locked down: no scripts,
  * and no network except the Google Fonts hosts, which keeps it from reaching internal services.
  */
-export async function htmlToPdf(html: string): Promise<Uint8Array> {
+export async function htmlToPdf(html: string, footer?: string): Promise<Uint8Array> {
   await acquire();
   try {
     const context = await (await getBrowser()).newContext({ javaScriptEnabled: false });
@@ -88,7 +88,16 @@ export async function htmlToPdf(html: string): Promise<Uint8Array> {
       await page.setContent(html, { waitUntil: "load" });
       // Web fonts load lazily; wait for them, but never hang the export if the font host is slow.
       await Promise.race([page.waitForLoadState("networkidle"), page.waitForTimeout(5000)]);
-      return await page.pdf({ preferCSSPageSize: true, printBackground: true });
+      return await page.pdf({
+        preferCSSPageSize: true,
+        printBackground: true,
+        // Chromium writes the footer after the page's content. An empty header stops its default one.
+        ...(footer && {
+          displayHeaderFooter: true,
+          headerTemplate: "<span></span>",
+          footerTemplate: footer,
+        }),
+      });
     } finally {
       clearTimeout(timer);
       await context.close().catch(() => {});

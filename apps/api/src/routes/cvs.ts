@@ -1,5 +1,5 @@
 import { cvs, cvVersions, db } from "@cv/db";
-import { renderCv } from "@cv/render";
+import { pageFooter, renderCv } from "@cv/render";
 import { CvDoc, CvPatchable, mergePatch, starterDoc } from "@cv/schema";
 import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -223,7 +223,7 @@ export const cvRoutes = new Hono<AuthEnv>()
         if (!parsed.success) return c.json({ error: "invalid", issues: parsed.error.issues }, 400);
         const doc = sanitizeDoc(parsed.data.doc);
         try {
-          const printed = await htmlToPdf(renderCv(doc, parsed.data.title));
+          const printed = await htmlToPdf(renderCv(doc, parsed.data.title), pageFooter(doc));
           const pdf = await attachCv(printed, parsed.data.title, doc);
           return c.body(new Uint8Array(pdf), 200, {
             "Content-Type": "application/pdf",

@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import {
   FONTS,
   fontsHref,
+  pageFooter,
   renderCv,
   renderParts,
   resolveStyle,
@@ -80,12 +81,15 @@ test("page style tokens reach the page; contact details become links", () => {
   expect(html).toContain("--header-font:Lora, Georgia, serif");
   expect(html).toContain("--secondary:#123456");
   expect(html).toContain("--link:#abcdef");
-  expect(html).toContain("counter(page)");
+  // The number is drawn by the printer's footer: a CSS margin box would be read before the name.
+  expect(html).toContain("@page { margin: 0 0 10mm; }");
+  expect(pageFooter(doc)).toContain('class="pageNumber"');
+  expect(pageFooter(doc)).toContain("color:#123456");
   expect(html).toContain("fonts.googleapis.com");
   expect(html).toContain('<a href="mailto:ada@example.com">');
   expect(html).toContain('<a href="https://example.com/ada">');
   expect(html).not.toContain('href="javascript');
-  expect(renderCv(starterDoc())).not.toContain("counter(page)");
+  expect(pageFooter(starterDoc())).toBeUndefined();
 });
 
 test("resolveStyle fills every token from the template when the document sets none", () => {
