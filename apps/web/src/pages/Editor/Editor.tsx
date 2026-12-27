@@ -1,4 +1,4 @@
-import { getTemplate, renderParts } from "@cv/render";
+import { getTemplate, placeSections, renderParts } from "@cv/render";
 import {
   type CvDoc,
   diffPatch,
@@ -276,7 +276,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   };
   const moveSec = (key: string, dir: -1 | 1) =>
     edit((d) => {
-      moveSection(d.layout, key, dir);
+      moveSection(d, key, dir);
     });
   const duplicateSection = (from: string) => {
     if (full()) return;
@@ -343,12 +343,14 @@ function LoadedEditor({ cv }: { cv: Cv }) {
     if (key === selectedKey) setSelected(keys[at + 1] ?? keys[at - 1]);
   };
 
-  const keys = [...new Set([...state.doc.layout.side, ...state.doc.layout.main])].filter(
+  const template = getTemplate(state.doc.template);
+  // The columns on screen, which a template may fill differently from the saved layout.
+  const drawn = placeSections(state.doc, template);
+  const keys = [...new Set([...drawn.header, ...drawn.side, ...drawn.main])].filter(
     (k) => state.doc.sections[k],
   );
   const items = keys.map((key) => ({ key, section: state.doc.sections[key] as Section }));
   const selectedKey = selected && keys.includes(selected) ? selected : (keys[0] ?? "");
-  const template = getTemplate(state.doc.template);
 
   const parts = useMemo(() => renderParts(state.doc, { edit: true, shadow: true }), [state.doc]);
 
@@ -378,9 +380,7 @@ function LoadedEditor({ cv }: { cv: Cv }) {
   };
 
   /** Where the section or entry under the pointer sits in its list, for the up and down buttons. */
-  const hoverColumn = [state.doc.layout.main, state.doc.layout.side].find((c) =>
-    c.includes(hover?.section ?? ""),
-  );
+  const hoverColumn = [drawn.main, drawn.side].find((c) => c.includes(hover?.section ?? ""));
   const hoverAt = hoverColumn?.indexOf(hover?.section ?? "") ?? -1;
   const hoverSection = hover && state.doc.sections[hover.section];
   const controls: ControlHandlers = {
