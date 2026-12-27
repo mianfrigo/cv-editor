@@ -249,6 +249,10 @@ or the Playwright Docker image).
 The finished PDF carries the CV as an attached file, `cv-editor.json`, which is what lets the app
 import it again (`services/cvFile.ts`).
 
+Screening systems read the PDF's text in the order the file holds it. `services/pdf-text.test.ts`
+exports every template and checks that order; the CSS rules it rests on are noted at the top of
+`packages/render/src/templates.ts`.
+
 ## 8. CI pipeline (`.github/workflows/ci.yml`)
 
 Runs on pushes to `main` and on pull requests; a newer push cancels the older run.
@@ -258,7 +262,8 @@ Runs on pushes to `main` and on pull requests; a newer push cancels the older ru
 3. `pnpm biome ci .` (lint + format check)
 4. `pnpm turbo typecheck`
 5. `pnpm --filter @cv/db migrate` against a Postgres 17 service container
-6. `pnpm turbo test` (API tests use that database)
+6. Install Playwright's Chromium, then `pnpm turbo test` (API tests use that database and export real
+   PDFs)
 7. `pnpm turbo build`
 
 Deployment is not a CI job: Render deploys `main` once these checks pass (`render.yaml`; steps in the

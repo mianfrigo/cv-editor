@@ -424,3 +424,9 @@ test("no template spaces letters or fades text in a way that breaks text extract
     expect(css, t.id).toContain("word-spacing: .04em");
   }
 });
+
+test("the templates marked for screening systems are one-column ones", () => {
+  const marked = templates.filter((t) => t.screening);
+  expect(marked.map((t) => t.id)).toEqual(["classic", "executive", "thread"]);
+  for (const t of marked) expect(t.columns, t.id).toBe("single");
+});

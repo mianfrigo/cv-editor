@@ -8,8 +8,12 @@ import type { StyleTokens } from "@cv/schema";
  * - split: `<aside class="side">` then `<main class="main">`; the CSS decides which side is which.
  * - banner: profile sections in a full-width `<header class="banner">`, then main and side columns.
  *
- * Every template stays plain text in reading order (no images, no icon fonts, no text boxes), so
- * the PDF reads cleanly in applicant tracking systems.
+ * Screening systems read the PDF's text, not the page. Every template keeps it real text (no icon
+ * fonts, nothing typed for decoration) and in order, name first, each heading with its content:
+ * `apps/api/src/services/pdf-text.test.ts` exports them all and reads them back. To keep it so, no
+ * wide letter spacing, no `opacity` on text, and no CSS `order`, reversed flex row, clipping or
+ * z-index on boxes that hold text. A reader that guesses columns from positions may still read a
+ * side column first, which is why only the plain one-column templates are marked for screening.
  */
 export type Template = {
   id: string;
@@ -17,6 +21,8 @@ export type Template = {
   /** One line shown in the template picker. */
   description: string;
   columns: "single" | "split" | "banner";
+  /** Marked in the picker as best read by screening systems: one column, nothing set to the side. */
+  screening?: boolean;
   skills: "dots" | "bars" | "tags" | "rings";
   defaults: StyleTokens;
   css: string;
@@ -38,6 +44,7 @@ export const templates: Template[] = [
   {
     id: "classic",
     name: "Classic",
+    screening: true,
     description: "One column, serif, a single rule under the header.",
     columns: "single",
     skills: "dots",
@@ -88,6 +95,7 @@ section:not(.profile) > :not(h2) { grid-column: 2; }
   {
     id: "executive",
     name: "Executive",
+    screening: true,
     description: "Centred masthead and small-caps rules. Formal.",
     columns: "single",
     skills: "tags",
@@ -161,6 +169,7 @@ ${sideBg(72, "var(--accent)")}
   {
     id: "thread",
     name: "Thread",
+    screening: true,
     description: "A line ties each section's entries together.",
     columns: "single",
     skills: "tags",
