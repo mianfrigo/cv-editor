@@ -497,3 +497,11 @@ test("contact items say what they are, in print and in the editor", () => {
     for (const c of ["c-email", "c-phone", "c-location", "c-link"])
       expect(html).toContain(`<li class="${c}">`);
 });
+
+test("harbour's sand headings give way where the accent is too light or too mid for them", () => {
+  const draw = (accent?: string) =>
+    renderCv({ ...sampleDoc(), template: "harbour", style: accent ? { accent } : {} });
+  expect(draw()).toContain("--highlight:#e2cdaa;");
+  for (const accent of ["#93c5fd", "#8fa7a6", "#f5d76e", "#2563eb"])
+    expect(draw(accent)).toContain("--highlight:var(--on-accent);");
+});

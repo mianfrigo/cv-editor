@@ -32,6 +32,8 @@ export type Template = {
   /** Marked in the picker as best read by screening systems: one column, nothing set to the side. */
   screening?: boolean;
   skills: "dots" | "bars" | "tags" | "rings";
+  /** A colour for headings on the accent, drawn as `--highlight` only where it stays readable. */
+  highlight?: string;
   defaults: StyleTokens;
   css: string;
 };
@@ -865,6 +867,7 @@ h1 { grid-column: 2; grid-row: 1; align-self: end; margin: 14mm 14mm 0 12mm; fon
     columns: "banner",
     sidebar: ["education", "skills"],
     skills: "tags",
+    highlight: "#e2cdaa",
     defaults: {
       accent: "#2b4257",
       secondary: "#6b7280",
@@ -890,7 +893,7 @@ ${sideBg(72, "var(--accent)")}
 .banner .contact a { color: inherit; }
 h2 { font-size: 10.5pt; color: var(--text); padding-bottom: 7px; margin-bottom: 11px; border-bottom: 4px solid color-mix(in srgb, var(--text) 11%, var(--background)); }
 /* The short rule is a background: a positioned one would print the heading after its entries. */
-.side h2 { color: color-mix(in srgb, #d8bc8e 75%, var(--on-accent)); border: 0; padding-bottom: 11px; margin-bottom: 8px;
+.side h2 { color: var(--highlight); border: 0; padding-bottom: 11px; margin-bottom: 8px;
   background: linear-gradient(color-mix(in srgb, var(--on-accent) 80%, var(--accent)) 0 0) left bottom / 25px 4px no-repeat; }
 .main section { margin-bottom: 7mm; }
 .main .item { margin-bottom: 14px; }
@@ -903,7 +906,7 @@ h2 { font-size: 10.5pt; color: var(--text); padding-bottom: 7px; margin-bottom: 
 .side .item-head > span:first-child { grid-row: 1; font-size: 9.5pt; font-weight: 700; }
 .side .org { grid-row: 2; color: inherit; }
 .side .org a { color: inherit; }
-.side .item-head .dates { grid-row: 3; font-size: 8pt; font-weight: 600; text-transform: uppercase; white-space: normal; color: color-mix(in srgb, #d8bc8e 75%, var(--on-accent)); }
+.side .item-head .dates { grid-row: 3; font-size: 8pt; font-weight: 600; text-transform: uppercase; white-space: normal; color: var(--highlight); }
 .side .rich { grid-row: 4; }
 .side .rich a { color: inherit; }
 ${bullets}
@@ -1124,8 +1127,9 @@ section { margin-bottom: 6mm; }
 .main .item { break-inside: avoid; position: relative; display: grid; grid-template-columns: 22mm minmax(0, 1fr); margin-bottom: 14px; }
 .main .item::before { content: ""; position: absolute; left: 22mm; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--text) 45%, var(--background)); }
 .main .item-head { display: contents; }
-.main .item-head > span:first-child { grid-column: 2; grid-row: 1; padding-left: 5mm; font-weight: 700; }
-.main .item-head .dates { grid-column: 1; grid-row: 1 / span 3; padding-right: 3mm; font-size: 8.5pt; font-weight: 600; white-space: normal; color: var(--text); }
+.main .item-head > span:first-child { grid-column: 2; grid-row: 1; min-width: 0; padding-left: 5mm; font-weight: 700; overflow-wrap: anywhere; }
+/* Level with the organisation, below the title: beside the title, the PDF's text would glue them. */
+.main .item-head .dates { grid-column: 1; grid-row: 2 / span 2; padding-right: 3mm; font-size: 8.5pt; font-weight: 600; white-space: normal; color: var(--text); }
 .main .org { grid-column: 2; grid-row: 2; padding-left: 5mm; font-style: normal; font-size: 9pt; }
 .main .item .rich { grid-column: 2; grid-row: 3; padding-left: 5mm; font-size: 8.5pt; }
 .skills li { margin-bottom: 8px; font-size: 9.5pt; }
@@ -1182,7 +1186,10 @@ section { margin-bottom: 7mm; }
 .main .item::before { content: ""; position: absolute; left: 0; top: .4em; width: 9px; height: 9px; border-radius: 50%; background: var(--text); }
 .main .item::after { content: ""; position: absolute; left: 4px; top: 1.1em; bottom: -16px; width: 1px; background: var(--text); }
 .main .item:last-child::after { display: none; }
-.main .dates { font-size: 8.5pt; font-style: italic; color: var(--text); }
+/* The dates drop under a long title instead of running into the dark column. */
+.main .item-head { flex-wrap: wrap; row-gap: 0; }
+.main .item-head > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.main .dates { margin-left: auto; text-align: right; white-space: normal; font-size: 8.5pt; font-style: italic; color: var(--text); }
 .main .org { font-style: normal; }
 .main .rich { font-size: 9pt; }
 ${bullets}

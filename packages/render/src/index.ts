@@ -134,7 +134,7 @@ export function renderParts(doc: CvDoc, opts: RenderOptions = {}): RenderParts {
   style.font = safe(style.font, t.defaults.font);
   style.headerFont = safe(style.headerFont, style.font);
   const secondary = style.secondary ?? "color-mix(in srgb, var(--text) 62%, var(--background))";
-  const vars = `:host,:root{--accent:${style.accent};--text:${style.text};--background:${style.background};--font:${style.font};--header-font:${style.headerFont ?? style.font};--secondary:${secondary};--link:${style.link ?? "var(--accent)"};--size:${style.fontSize ?? 14}px;--on-accent:${onAccent(style.accent)};}`;
+  const vars = `:host,:root{--accent:${style.accent};--text:${style.text};--background:${style.background};--font:${style.font};--header-font:${style.headerFont ?? style.font};--secondary:${secondary};--link:${style.link ?? "var(--accent)"};--size:${style.fontSize ?? 14}px;--on-accent:${onAccent(style.accent)};${t.highlight ? `--highlight:${contrast(t.highlight, style.accent) >= 4.5 ? t.highlight : "var(--on-accent)"};` : ""}}`;
   const paper = PAGE_SIZES[style.pageSize ?? "a4"];
   const mm = (n: number) => `${+(n / paper.scale).toFixed(2)}mm`;
   const page = `@page{size:${paper.w}mm ${paper.h}mm;margin:0}:host,:root{--zoom:${paper.scale};--sheet-h:${paper.h}mm;--page-w:${mm(paper.w)};--page-h:${mm(paper.h)}}`;
@@ -270,14 +270,24 @@ export function pageFooter(doc: Pick<CvDoc, "template" | "style">): string | und
   return `<div style="width:100%;text-align:center;font:8pt Arial,sans-serif;color:${esc(s.secondary)};-webkit-print-color-adjust:exact"><span class="pageNumber"></span></div>`;
 }
 
-/** White or near-black, whichever reads better on the accent colour. */
-function onAccent(hex: string): string {
+function luminance(hex: string): number {
   const n = Number.parseInt(hex.slice(1), 16);
   const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => {
     const c = (v ?? 0) / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   }) as [number, number, number];
-  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** The WCAG contrast ratio of two `#rrggbb` colours. */
+function contrast(a: string, b: string): number {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y) as [number, number];
+  return (high + 0.05) / (low + 0.05);
+}
+
+/** White or near-black, whichever reads better on the accent colour. */
+function onAccent(hex: string): string {
+  const l = luminance(hex);
   const dark = 0.007; // luminance of #111827, about
   return 1.05 / (l + 0.05) >= (l + 0.05) / (dark + 0.05) ? "#ffffff" : "#111827";
 }

@@ -108,6 +108,17 @@ function check(text: string, label: string, template?: Template, name = "jordan 
   soft(apart, "skills do not interrupt another section").toBe(true);
 }
 
+/** pdf.js adds no space when text jumps back along a line, which glues one part onto the next. */
+function checkGaps(text: string, label: string) {
+  for (const [title, dates, org] of ENTRIES)
+    expect
+      .soft(
+        [title + dates, dates + title, dates + org].filter((glued) => text.includes(glued)),
+        `${label}: a space between the parts of an entry`,
+      )
+      .toEqual([]);
+}
+
 function doc(template: string, edit: (d: CvDoc) => void = () => {}): CvDoc {
   const d = { ...sampleDoc(), template };
   edit(d);
@@ -130,6 +141,7 @@ test.skipIf(skip)(
         const from = text.indexOf("skills");
         const names = text.slice(from, text.indexOf("workshop facilitation", from));
         expect.soft(names, `${t.id}: bullets are drawn, not typed`).not.toContain("•");
+        checkGaps(text, t.id);
       }
       if (t.skills === "rings") {
         // Skills close Tide's text, so nothing may trail the last name.
@@ -185,6 +197,20 @@ test.skipIf(skip)(
         check(await read(styled), `${template} ${JSON.stringify(style)}`);
       }
     }
+  },
+  TIMEOUT,
+);
+
+test.skipIf(skip)(
+  "the parts of an entry stay apart at other body sizes",
+  async () => {
+    for (const t of templates.filter((t) => t.sidebar))
+      for (const fontSize of [10, 18]) {
+        const styled = doc(t.id, (d) => {
+          d.style = { ...d.style, fontSize };
+        });
+        checkGaps(await read(styled), `${t.id} at ${fontSize}px`);
+      }
   },
   TIMEOUT,
 );

@@ -36,6 +36,14 @@ const VARIANTS: Record<string, (d: CvDoc) => void> = {
   "18px": (d) => {
     d.style = { ...d.style, fontSize: 18 };
   },
+  "long title and dates": (d) => {
+    d.style = { ...d.style, fontSize: 18 };
+    const exp = d.sections.experience;
+    if (exp?.type !== "dated" || !exp.items[0]) throw new Error("sample doc changed");
+    exp.items[0].title = "Kommunikationswissenschaftlerin";
+    exp.items[0].start = "September 2019";
+    exp.items[0].end = "December 2022";
+  },
   a5: (d) => {
     d.style = { ...d.style, pageSize: "a5" };
   },
