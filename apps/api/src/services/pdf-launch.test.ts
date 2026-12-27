@@ -2,16 +2,22 @@
 import { afterAll, expect, test, vi } from "vitest";
 
 const launch = vi.hoisted(() =>
-  vi.fn(async (_options: { chromiumSandbox: boolean; env: Record<string, string> }) => {
-    const page = {
-      setContent: async () => {},
-      waitForLoadState: async () => {},
-      waitForTimeout: async () => {},
-      pdf: async () => new Uint8Array(),
-    };
-    const context = { route: async () => {}, newPage: async () => page, close: async () => {} };
-    return { on: () => {}, newContext: async () => context };
-  }),
+  vi.fn(
+    async (_options: {
+      chromiumSandbox: boolean;
+      env: Record<string, string>;
+      args?: string[];
+    }) => {
+      const page = {
+        setContent: async () => {},
+        waitForLoadState: async () => {},
+        waitForTimeout: async () => {},
+        pdf: async () => new Uint8Array(),
+      };
+      const context = { route: async () => {}, newPage: async () => page, close: async () => {} };
+      return { on: () => {}, newContext: async () => context };
+    },
+  ),
 );
 vi.mock("playwright", () => ({ chromium: { launch } }));
 
@@ -33,6 +39,10 @@ test("Chromium runs sandboxed and is not given the API's secrets", async () => {
   expect(options?.chromiumSandbox).toBe(true);
   expect(Object.values(options?.env ?? {})).not.toContain("secret");
   expect(Object.keys(options?.env ?? {}).map((k) => k.toUpperCase())).toContain("PATH");
+});
+
+test("letters keep their true widths, so Linux does not split words in the PDF", async () => {
+  expect((await launched())?.args).toContain("--font-render-hinting=none");
 });
 
 test("a host without user namespaces can turn the sandbox off", async () => {

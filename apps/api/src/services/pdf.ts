@@ -35,6 +35,8 @@ function getBrowser() {
         // The page is built from user content. Linux needs user namespaces and a non-root user.
         chromiumSandbox: process.env.PDF_SANDBOX !== "off",
         env: browserEnv(),
+        // Linux otherwise rounds letter widths, and letter-spaced words split in the PDF's text.
+        args: ["--font-render-hinting=none"],
       }),
     )
     .then((b) => {

@@ -524,7 +524,9 @@ Environment variables (`.env.example`): `DATABASE_URL`, `SUPABASE_URL`, `VITE_SU
   Letter spacing above `.06em` splits words; `opacity`, `order`, reversed flex rows, clipping and
   positioned boxes move text out of place; typed marks (`●`) and numbers beside a name end up in or
   glued to it. CSS `@page` margin boxes are written before the page, so page numbers are Playwright's
-  `footerTemplate`. Run `pdf-text.test.ts` after changing a template.
+  `footerTemplate`. Linux Chromium also rounds letter widths, splitting letter-spaced words; `pdf.ts` turns
+  font hinting off. Windows does not show this, so a local pass is not enough: CI checks Linux. Run
+  `pdf-text.test.ts` after changing a template.
 - **Importing our own PDFs:** an export carries the CV as an attached file, `cv-editor.json`
   (`packages/schema`). Bump `CV_FILE_VERSION` when `CvDoc` gains a field, or an older deployment drops
   it silently, and keep version 1 files readable. PDFs re-saved by another tool may lose it.
