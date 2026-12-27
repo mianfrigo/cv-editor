@@ -491,3 +491,9 @@ test("harbour draws the header, then the sidebar, then the main column", () => {
     "Example University",
   );
 });
+
+test("contact items say what they are, in print and in the editor", () => {
+  for (const html of [renderCv(sampleDoc()), renderParts(sampleDoc(), { edit: true }).body])
+    for (const c of ["c-email", "c-phone", "c-location", "c-link"])
+      expect(html).toContain(`<li class="${c}">`);
+});

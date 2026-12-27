@@ -197,11 +197,17 @@ function tag(key: string, html: string): string {
 function renderSection(s: Section, t: Template): string {
   switch (s.type) {
     case "profile": {
-      const contact = [s.email, s.phone, s.location, ...s.links].filter(Boolean);
+      // Each item says what it is, so a template can draw its icon.
+      const contact = [
+        ["email", s.email],
+        ["phone", s.phone],
+        ["location", s.location],
+        ...s.links.map((l) => ["link", l]),
+      ].filter((c): c is [string, string] => !!c[1]);
       // Decorative: the name next to it already says who this is, so ATS and screen readers skip it.
       const photo =
         s.photo && PHOTO_PATTERN.test(s.photo) ? `<img class="photo" src="${s.photo}" alt="">` : "";
-      return `<section class="profile">${photo}<h1>${esc(s.fullName)}</h1><div class="headline">${esc(s.headline)}</div><ul class="contact">${contact.map((c) => `<li>${contactItem(c)}</li>`).join("")}</ul></section>`;
+      return `<section class="profile">${photo}<h1>${esc(s.fullName)}</h1><div class="headline">${esc(s.headline)}</div><ul class="contact">${contact.map(([kind, c]) => `<li class="c-${kind}">${contactItem(c)}</li>`).join("")}</ul></section>`;
     }
     case "text":
       return `<section><h2>${esc(s.label)}</h2><div class="rich">${s.html}</div></section>`;

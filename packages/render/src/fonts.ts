@@ -27,6 +27,7 @@ export const FONTS: CvFont[] = [
     google: true,
   },
   { label: "Lora", value: "Lora, Georgia, serif", google: true },
+  { label: "Poppins", value: "Poppins, 'Segoe UI', Arial, sans-serif", google: true },
   { label: "Segoe UI (system)", value: "'Segoe UI', Helvetica, Arial, sans-serif" },
   { label: "Arial (system)", value: "Arial, Helvetica, sans-serif" },
   { label: "Georgia (system)", value: "Georgia, serif" },

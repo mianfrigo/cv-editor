@@ -34,12 +34,12 @@ export function renderSectionEdit(s: Section, t: Template): string {
           ? `<img class="photo" data-f="photo" src="${s.photo}" alt="">`
           : `<button type="button" class="photo photo-add" data-f="photo" data-action="photo">Add photo</button>`;
       const contact = [
-        field("email", "Email", s.email),
-        field("phone", "Phone", s.phone),
-        field("location", "Location", s.location),
-        ...s.links.map((l, i) => field(`link:${i}`, "Website", l)),
+        ["email", field("email", "Email", s.email)],
+        ["phone", field("phone", "Phone", s.phone)],
+        ["location", field("location", "Location", s.location)],
+        ...s.links.map((l, i) => ["link", field(`link:${i}`, "Website", l)]),
       ];
-      return `<section class="profile">${photo}${field("fullName", "Name", s.fullName, "h1")}${field("headline", "Headline", s.headline, "div", "headline")}<ul class="contact">${contact.map((c) => `<li>${c}</li>`).join("")}<li><button type="button" class="add-box" data-action="add-link">Add website</button></li></ul></section>`;
+      return `<section class="profile">${photo}${field("fullName", "Name", s.fullName, "h1")}${field("headline", "Headline", s.headline, "div", "headline")}<ul class="contact">${contact.map(([kind, c]) => `<li class="c-${kind}">${c}</li>`).join("")}<li><button type="button" class="add-box" data-action="add-link">Add website</button></li></ul></section>`;
     }
     case "text":
       return `<section>${title(s.label)}${rich(s.html)}</section>`;
