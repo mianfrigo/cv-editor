@@ -47,6 +47,19 @@ const garamond = "Garamond, 'Palatino Linotype', 'Book Antiqua', Georgia, serif"
 const sideBg = (mm: number, color: string, right = false) =>
   `.cv-html { background: linear-gradient(to ${right ? "left" : "right"}, ${color} 0 calc(${mm}mm * var(--zoom)), var(--background) calc(${mm}mm * var(--zoom))) 0 0 / 100% var(--sheet-h) repeat-y; }\n.cv-body { background: transparent; }`;
 const hair = "color-mix(in srgb, var(--text) 18%, transparent)";
+/** Skills as plain bullets, drawn so no character reaches the PDF's text. */
+const bullets = `.skills li { position: relative; justify-content: flex-start; padding-left: 14px; margin-bottom: 5px; }
+.skills li::before { content: ""; position: absolute; left: 3px; top: .55em; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }`;
+const mask = (shapes: string) =>
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${shapes}</svg>`)}")`;
+/** An icon before each contact item, as a masked shape in the item's colour. */
+const contactIcons = `
+.contact li[class]::before { content: ""; display: inline-block; width: 1em; height: 1em; margin-right: .75em; vertical-align: -.15em;
+  background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+.contact li.c-phone { --icon: ${mask("<path d='M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2'/>")}; }
+.contact li.c-email { --icon: ${mask("<rect x='3' y='5' width='18' height='14' rx='2'/><path d='m3 7 9 6 9-6'/>")}; }
+.contact li.c-location { --icon: ${mask("<path d='M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z'/><circle cx='12' cy='10' r='2.5'/>")}; }
+.contact li.c-link { --icon: ${mask("<circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'/>")}; }`;
 
 export const templates: Template[] = [
   {
@@ -869,8 +882,116 @@ h2 { font-size: 10.5pt; color: var(--text); padding-bottom: 7px; margin-bottom: 
 .side .item-head .dates { grid-row: 3; font-size: 8pt; font-weight: 600; text-transform: uppercase; white-space: normal; color: color-mix(in srgb, #d8bc8e 75%, var(--on-accent)); }
 .side .rich { grid-row: 4; }
 .side .rich a { color: inherit; }
-.skills li { position: relative; justify-content: flex-start; padding-left: 14px; margin-bottom: 5px; font-size: 9pt; }
-.skills li::before { content: ""; position: absolute; left: 3px; top: .55em; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }`,
+${bullets}
+.skills li { font-size: 9pt; }`,
+  },
+
+  // Charcoal: a dark column with a round photo, contact, education and skills; headings trail a rule.
+  {
+    id: "charcoal",
+    name: "Charcoal",
+    description: "Dark sidebar with a round photo, headings that trail a rule.",
+    columns: "banner",
+    sidebar: ["education", "skills"],
+    skills: "tags",
+    defaults: {
+      accent: "#312f30",
+      secondary: "#5f5f5f",
+      text: "#2b2b2b",
+      background: "#ffffff",
+      font: "Poppins, 'Segoe UI', Arial, sans-serif",
+    },
+    css: `
+.page { display: grid; grid-template-columns: 72mm 1fr; grid-template-rows: auto auto auto 1fr; padding: 0; }
+${sideBg(72, "var(--accent)")}
+.banner, .banner .profile, .cols { display: contents; }
+.photo { grid-column: 1; grid-row: 1 / span 2; justify-self: center; align-self: center; width: 40mm; height: 40mm; margin: 13mm 0 3mm; }
+h1, .headline { grid-column: 2; min-width: 0; margin: 0 12mm 0 10mm; font-weight: 300; text-transform: uppercase; letter-spacing: .06em; overflow-wrap: break-word; }
+h1 { grid-row: 1; align-self: end; padding-top: 16mm; font-size: 27pt; }
+.headline { grid-row: 2; align-self: start; margin-top: 5px; font-size: 12pt; }
+.contact { grid-column: 1; grid-row: 3; min-width: 0; margin: 0; padding: 9mm 7mm 3mm 9mm; font-size: 8.5pt; font-weight: 500; color: var(--on-accent); overflow-wrap: anywhere; }
+.contact li { margin-bottom: 8px; }
+.contact a { color: inherit; }
+/* A CV without a photo starts its contact at the top of the column. */
+.page:not(:has(.photo)) .contact { grid-row: 1 / span 3; align-self: start; padding-top: 16mm; }
+.side { grid-column: 1; grid-row: 4; min-width: 0; padding: 4mm 0 12mm 9mm; color: var(--on-accent); overflow-wrap: anywhere; box-decoration-break: clone; }
+.main { grid-column: 2; grid-row: 3 / span 2; min-width: 0; padding: 9mm 12mm 14mm 10mm; }
+h2 { display: flex; align-items: center; gap: 10px; font-size: 10pt; font-weight: 700; color: var(--text); margin-bottom: 9px; }
+h2::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, currentColor 35%, transparent); }
+.side h2 { color: var(--on-accent); }
+section { margin-bottom: 6mm; }
+/* The heading rules run to the column edge; everything under them stops short of it. */
+.side section { padding-right: 7mm; }
+.side h2 { margin-right: -7mm; }
+.side .item { display: grid; margin-bottom: 11px; font-size: 8.5pt; }
+.side .item-head { display: contents; }
+.side .item-head > span:first-child { grid-row: 1; font-weight: 400; }
+.side .org { grid-row: 2; font-style: normal; font-weight: 600; }
+.side .item-head .dates { grid-row: 3; color: inherit; white-space: normal; }
+.side .item .rich { grid-row: 4; }
+.side .org a, .side .rich a { color: inherit; }
+.main .item { margin-bottom: 14px; }
+.main .item-head { display: grid; gap: 1px; }
+.main .item-head > span:first-child { grid-row: 2; letter-spacing: .05em; }
+.main .item-head .dates { grid-row: 1; font-size: 10pt; white-space: normal; color: var(--text); }
+.main .org { font-style: normal; color: var(--secondary); }
+.main .rich { font-size: 9pt; }
+${bullets}
+.skills li { font-size: 9pt; margin-bottom: 7px; }
+${contactIcons}`,
+  },
+
+  // Frame: contact beside a black bar, photo top right, education and skills in an outlined box.
+  {
+    id: "frame",
+    name: "Frame",
+    description: "Black bar by the contact, photo top right, outlined side box.",
+    columns: "banner",
+    sidebar: ["education", "skills"],
+    skills: "tags",
+    defaults: {
+      accent: "#333132",
+      secondary: "#555555",
+      text: "#2f2f2f",
+      background: "#ffffff",
+      font: "Poppins, 'Segoe UI', Arial, sans-serif",
+    },
+    css: `
+.page { display: flex; flex-direction: column; padding: 0 13mm 13mm; }
+.banner .profile { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr; column-gap: 8mm; margin: 0; padding: 20mm 0 4mm;
+  background: linear-gradient(var(--accent) 0 0) left top / 6mm 100% no-repeat; }
+.banner .photo { grid-column: 2; grid-row: 1 / span 3; align-self: center; width: 50mm; height: 50mm; margin: 0; }
+.banner h1, .banner .headline, .banner .contact { grid-column: 1; padding-left: 10mm; }
+.banner h1 { font-size: 29pt; font-weight: 300; text-transform: uppercase; overflow-wrap: break-word; }
+.banner .headline { margin-top: 2px; font-size: 13pt; font-weight: 300; }
+.banner .contact { align-self: end; margin-top: 10mm; font-size: 9pt; overflow-wrap: anywhere; }
+.banner .contact li { margin-bottom: 7px; }
+.banner .contact a { color: inherit; }
+/* The gap above the box is here, so a second page repeats it. */
+.cols { display: grid; grid-template-columns: 60mm minmax(0, 1fr); column-gap: 7mm; flex: 1; padding-top: 6mm; }
+.side { padding: 7mm 5mm; border: 1.5px solid var(--accent); overflow-wrap: anywhere; box-decoration-break: clone; }
+/* Nothing to box: the main column takes the width. */
+.side:empty { display: none; }
+.side:empty + .main { grid-column: 1 / -1; }
+.main { padding-top: 7mm; }
+h2 { font-size: 11.5pt; font-weight: 500; letter-spacing: .02em; color: var(--text); margin-bottom: 9px; }
+section { margin-bottom: 7mm; }
+.side .item { display: grid; margin-bottom: 10px; font-size: 8.5pt; }
+.side .item-head { display: contents; }
+.side .org { grid-row: 1; font-style: normal; font-weight: 600; }
+.side .item-head > span:first-child { grid-row: 2; font-weight: 400; }
+.side .item-head .dates { grid-row: 3; white-space: normal; }
+.side .item .rich { grid-row: 4; }
+.main .item { margin-bottom: 13px; }
+.main .item-head { display: block; }
+.main .item-head > span { display: block; }
+.main .org { font-style: normal; color: var(--secondary); }
+.main .rich { font-size: 9pt; }
+${bullets}
+.skills li { font-size: 9pt; }
+${contactIcons}
+/* The icons sit on the bar, and each line's text starts clear of it. */
+.banner .contact li[class]::before { width: 3.4mm; height: 3.4mm; margin: 0 5.3mm 0 -8.7mm; background: var(--on-accent); }`,
   },
 ];
 
