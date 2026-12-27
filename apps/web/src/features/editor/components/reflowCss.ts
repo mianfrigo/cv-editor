@@ -31,6 +31,10 @@ const EXTRA: Record<string, string> = {
   charcoal:
     ".banner, .banner .profile { display: block !important; } .banner { background: var(--accent) !important; color: var(--on-accent) !important; } .banner .contact { color: inherit !important; }",
   frame: ".banner .profile { background: none !important; }",
+  angle:
+    ".banner, .banner .profile { display: block !important; } .banner .photo, .banner .contact { float: none !important; }",
+  // Its band is drawn behind the grid, which a phone drops: the header carries the colour.
+  sage: ".banner, .banner .profile { display: block !important; } .banner { background: var(--accent) !important; color: var(--on-accent) !important; } .banner .photo { position: static !important; } .banner .contact { color: inherit !important; } .banner > section:not(.profile) { padding: 0 !important; margin: 16px 0 0 !important; color: var(--on-accent) !important; } .item::before { display: none !important; }",
   // Its column is painted on the document, which a phone drops: the header carries the colour.
   harbour:
     ".banner { background: var(--accent) !important; } .side .dates { color: var(--secondary) !important; }",
