@@ -45,7 +45,11 @@ export function LevelPopover(props: {
   onClose: () => void;
 }) {
   return (
-    <Popover {...anchorProps(props.anchor, props.onClose)}>
+    <Popover
+      {...anchorProps(props.anchor, props.onClose)}
+      // The value bubble rises above the box, which would otherwise clip it.
+      slotProps={{ paper: { sx: { overflow: "visible" } } }}
+    >
       <Box sx={{ pt: 2, pb: 1, px: 3, width: 240 }}>
         <Slider
           aria-label="Skill level"
