@@ -1,3 +1,4 @@
+import { getTemplate, placeSections } from "@cv/render";
 import { type DatedItem, sampleDoc } from "@cv/schema";
 import { expect, test } from "vitest";
 import {
@@ -26,14 +27,25 @@ test("moveItem moves an item up, down and to the ends", () => {
 });
 
 test("sections move within their own column and stop at the ends", () => {
-  const { layout } = sampleDoc();
-  expect(moveSection(layout, "summary", -1)).toBe(false);
-  expect(moveSection(layout, "summary", 1)).toBe(true);
+  const doc = sampleDoc();
+  const { layout } = doc;
+  expect(moveSection(doc, "summary", -1)).toBe(false);
+  expect(moveSection(doc, "summary", 1)).toBe(true);
   expect(layout.main).toEqual(["experience", "summary", "education"]);
-  expect(moveSection(layout, "skills", 1)).toBe(false);
-  expect(moveSection(layout, "skills", -1)).toBe(true);
+  expect(moveSection(doc, "skills", 1)).toBe(false);
+  expect(moveSection(doc, "skills", -1)).toBe(true);
   expect(layout.side).toEqual(["skills", "profile"]);
-  expect(moveSection(layout, "nope", 1)).toBe(false);
+  expect(moveSection(doc, "nope", 1)).toBe(false);
+});
+
+test("moving a section follows the column the template draws it in", () => {
+  const doc = { ...sampleDoc(), template: "harbour" };
+  const side = () => placeSections(doc, getTemplate(doc.template)).side;
+  expect(side()).toEqual(["education", "skills"]);
+  expect(moveSection(doc, "education", -1)).toBe(false);
+  expect(moveSection(doc, "profile", 1)).toBe(false);
+  expect(moveSection(doc, "skills", -1)).toBe(true);
+  expect(side()).toEqual(["skills", "education"]);
 });
 
 test("entries move and stop at the ends", () => {

@@ -27,6 +27,19 @@ const EXTRA: Record<string, string> = {
   // Their timelines are drawn beside a dates column that a narrow screen has no room for.
   lakeview: ".item::before, .item::after { display: none !important; }",
   ledger: ".item::before, .item::after { display: none !important; }",
+  // Name and contact sit in different columns on paper: one dark block holds them here.
+  charcoal:
+    ".banner, .banner .profile { display: block !important; } .banner { background: var(--accent) !important; color: var(--on-accent) !important; } .banner .contact { color: inherit !important; }",
+  frame: ".banner .profile { background: none !important; }",
+  angle:
+    ".banner, .banner .profile { display: block !important; } .banner .photo, .banner .contact { float: none !important; }",
+  // Its band is drawn behind the grid, which a phone drops: the header carries the colour.
+  sage: ".banner, .banner .profile { display: block !important; } .banner { background: var(--accent) !important; color: var(--on-accent) !important; } .banner .photo { position: static !important; } .banner .contact { color: inherit !important; } .banner > section:not(.profile) { padding: 0 !important; margin: 16px 0 0 !important; color: var(--on-accent) !important; } .item::before { display: none !important; }",
+  // Photo, name and summary column sit in a grid on paper: one dark block holds the header here.
+  arch: ".banner, .banner .profile { display: block !important; } .banner { background: var(--accent) !important; color: var(--on-accent) !important; } .banner .contact { color: inherit !important; }",
+  // Its column is painted on the document, which a phone drops: the header carries the colour.
+  harbour:
+    ".banner { background: var(--accent) !important; } .side .dates { color: var(--secondary) !important; }",
 };
 
 const shared = `

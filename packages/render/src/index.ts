@@ -84,6 +84,28 @@ function mix(a: string, b: string, t: number): string {
     .join("")}`;
 }
 
+/** What a section is, to a template that places sections. The built-in ones go by their key. */
+function kindOf(key: string, s: Section | undefined): string {
+  if (s?.type === "profile" || s?.type === "skills") return s.type;
+  if (key === "summary" && s?.type === "text") return "summary";
+  if (key === "education" && s?.type === "dated") return "education";
+  return "";
+}
+
+/**
+ * The section keys the template draws in its header, side and main columns, in order. A template
+ * that names no sidebar draws the CV's saved columns. The CV is never changed.
+ */
+export function placeSections(doc: Pick<CvDoc, "layout" | "sections">, t: Template) {
+  if (!t.sidebar)
+    return { header: [] as string[], side: [...doc.layout.side], main: [...doc.layout.main] };
+  const keys = [...doc.layout.main, ...doc.layout.side];
+  const of = (kinds: string[]) => keys.filter((k) => kinds.includes(kindOf(k, doc.sections[k])));
+  const header = [...of(["profile"]), ...of(t.header ?? [])];
+  const side = of(t.sidebar);
+  return { header, side, main: keys.filter((k) => !header.includes(k) && !side.includes(k)) };
+}
+
 /** The pieces of a rendered CV: the CSS, the page markup and the font links, kept apart. */
 export type RenderParts = {
   lang: string;
@@ -112,7 +134,7 @@ export function renderParts(doc: CvDoc, opts: RenderOptions = {}): RenderParts {
   style.font = safe(style.font, t.defaults.font);
   style.headerFont = safe(style.headerFont, style.font);
   const secondary = style.secondary ?? "color-mix(in srgb, var(--text) 62%, var(--background))";
-  const vars = `:host,:root{--accent:${style.accent};--text:${style.text};--background:${style.background};--font:${style.font};--header-font:${style.headerFont ?? style.font};--secondary:${secondary};--link:${style.link ?? "var(--accent)"};--size:${style.fontSize ?? 14}px;--on-accent:${onAccent(style.accent)};}`;
+  const vars = `:host,:root{--accent:${style.accent};--text:${style.text};--background:${style.background};--font:${style.font};--header-font:${style.headerFont ?? style.font};--secondary:${secondary};--link:${style.link ?? "var(--accent)"};--size:${style.fontSize ?? 14}px;--on-accent:${onAccent(style.accent)};${t.highlight ? `--highlight:${contrast(t.highlight, style.accent) >= 4.5 ? t.highlight : "var(--on-accent)"};` : ""}}`;
   const paper = PAGE_SIZES[style.pageSize ?? "a4"];
   const mm = (n: number) => `${+(n / paper.scale).toFixed(2)}mm`;
   const page = `@page{size:${paper.w}mm ${paper.h}mm;margin:0}:host,:root{--zoom:${paper.scale};--sheet-h:${paper.h}mm;--page-w:${mm(paper.w)};--page-h:${mm(paper.h)}}`;
@@ -132,6 +154,9 @@ export function renderParts(doc: CvDoc, opts: RenderOptions = {}): RenderParts {
   let body: string;
   if (t.columns === "split") {
     body = `<aside class="side">${list(doc.layout.side)}</aside><main class="main">${list(doc.layout.main)}</main>`;
+  } else if (t.sidebar) {
+    const p = placeSections(doc, t);
+    body = `<header class="banner">${list(p.header)}</header><div class="cols"><aside class="side">${list(p.side)}</aside><main class="main">${list(p.main)}</main></div>`;
   } else if (t.columns === "banner") {
     // Profile goes in the header wherever it was placed; the rest keeps its column.
     body = `<header class="banner">${list(all.filter(isProfile))}</header><div class="cols"><main class="main">${list(doc.layout.main.filter((k) => !isProfile(k)))}</main><aside class="side">${list(doc.layout.side.filter((k) => !isProfile(k)))}</aside></div>`;
@@ -172,11 +197,17 @@ function tag(key: string, html: string): string {
 function renderSection(s: Section, t: Template): string {
   switch (s.type) {
     case "profile": {
-      const contact = [s.email, s.phone, s.location, ...s.links].filter(Boolean);
+      // Each item says what it is, so a template can draw its icon.
+      const contact = [
+        ["email", s.email],
+        ["phone", s.phone],
+        ["location", s.location],
+        ...s.links.map((l) => ["link", l]),
+      ].filter((c): c is [string, string] => !!c[1]);
       // Decorative: the name next to it already says who this is, so ATS and screen readers skip it.
       const photo =
         s.photo && PHOTO_PATTERN.test(s.photo) ? `<img class="photo" src="${s.photo}" alt="">` : "";
-      return `<section class="profile">${photo}<h1>${esc(s.fullName)}</h1><div class="headline">${esc(s.headline)}</div><ul class="contact">${contact.map((c) => `<li>${contactItem(c)}</li>`).join("")}</ul></section>`;
+      return `<section class="profile">${photo}<h1>${esc(s.fullName)}</h1><div class="headline">${esc(s.headline)}</div><ul class="contact">${contact.map(([kind, c]) => `<li class="c-${kind}">${contactItem(c)}</li>`).join("")}</ul></section>`;
     }
     case "text":
       return `<section><h2>${esc(s.label)}</h2><div class="rich">${s.html}</div></section>`;
@@ -239,14 +270,24 @@ export function pageFooter(doc: Pick<CvDoc, "template" | "style">): string | und
   return `<div style="width:100%;text-align:center;font:8pt Arial,sans-serif;color:${esc(s.secondary)};-webkit-print-color-adjust:exact"><span class="pageNumber"></span></div>`;
 }
 
-/** White or near-black, whichever reads better on the accent colour. */
-function onAccent(hex: string): string {
+function luminance(hex: string): number {
   const n = Number.parseInt(hex.slice(1), 16);
   const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => {
     const c = (v ?? 0) / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   }) as [number, number, number];
-  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** The WCAG contrast ratio of two `#rrggbb` colours. */
+function contrast(a: string, b: string): number {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y) as [number, number];
+  return (high + 0.05) / (low + 0.05);
+}
+
+/** White or near-black, whichever reads better on the accent colour. */
+function onAccent(hex: string): string {
+  const l = luminance(hex);
   const dark = 0.007; // luminance of #111827, about
   return 1.05 / (l + 0.05) >= (l + 0.05) / (dark + 0.05) ? "#ffffff" : "#111827";
 }

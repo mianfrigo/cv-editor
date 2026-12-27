@@ -1,3 +1,4 @@
+import { getTemplate, placeSections } from "@cv/render";
 import type { CvDoc } from "@cv/schema";
 
 const MAX_DATED = 50;
@@ -13,14 +14,23 @@ export function moveItem<T>(list: T[], from: number, to: number) {
   if (item !== undefined) list.splice(to, 0, item);
 }
 
-/** Moves a section up or down inside its own column. False when it is already at that end. */
-export function moveSection(layout: CvDoc["layout"], key: string, dir: -1 | 1): boolean {
-  const col = [layout.main, layout.side].find((c) => c.includes(key));
-  if (!col) return false;
-  const from = col.indexOf(key);
-  const to = from + dir;
-  if (to < 0 || to >= col.length) return false;
-  moveItem(col, from, to);
+/**
+ * Moves a section up or down inside the column the template draws it in. False when it is already at
+ * that end. The two sections trade places in the saved layout, which may be in different columns.
+ */
+export function moveSection(doc: CvDoc, key: string, dir: -1 | 1): boolean {
+  const drawn = placeSections(doc, getTemplate(doc.template));
+  const col = [drawn.main, drawn.side].find((c) => c.includes(key));
+  const other = col?.[col.indexOf(key) + dir];
+  if (other === undefined) return false;
+  const slot = (k: string) => {
+    const saved = doc.layout.main.includes(k) ? doc.layout.main : doc.layout.side;
+    return [saved, saved.indexOf(k)] as const;
+  };
+  const [a, i] = slot(key);
+  const [b, j] = slot(other);
+  a[i] = other;
+  b[j] = key;
   return true;
 }
 

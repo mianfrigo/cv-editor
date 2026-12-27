@@ -520,6 +520,14 @@ Environment variables (`.env.example`): `DATABASE_URL`, `SUPABASE_URL`, `VITE_SU
 - **Phones (under 600px):** the editor reflows the CV to one column with CSS that lives only in the web
   app (`reflowCss.ts`), so the PDF is unaffected. A new or changed template needs a look at 390px:
   anything it sizes for paper (header bands, timelines, filled headers) may need an entry there.
+- **Placed templates:** `Template.sidebar` and `header` put built-in Summary, Education and skills lists
+  where the design has them (`placeSections`), whatever the saved columns. The side column is written
+  before the main one, so a CV whose side column ends on page one keeps Experience in one piece in
+  the PDF's text (text is stored page by page, so a longer side column still lands inside it). Reordering
+  there still edits the one saved `layout`, so it can change columns in templates that follow it.
+  `template-layout.test.ts` draws each placed template with long names, no photo, 18px text and other
+  paper sizes and fails on overlap or overflow. Chromium drops `mask-composite` from PDFs: cut shapes
+  out inside the SVG.
 - **PDF text order:** what a parser reads is the order Chromium paints, not the order on screen.
   Letter spacing above `.06em` splits words; `opacity`, `order`, reversed flex rows, clipping and
   positioned boxes move text out of place; typed marks (`●`) and numbers beside a name end up in or
